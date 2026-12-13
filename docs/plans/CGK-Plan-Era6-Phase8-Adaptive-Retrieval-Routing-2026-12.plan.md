@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era6 Phase8 Adaptive Retrieval Routing
 ticket: local://CGK:CGK-Plan-Era6-Phase8-Adaptive-Retrieval-Routing-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era6-Phase8-Adaptive-Retrieval-Routing-2026-12
 agent: Codex
+branch: feat/v5.8-adaptive-routing
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-13
 ---
 # Era6 Phase8 Adaptive Retrieval Routing
 
@@ -28,11 +31,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Local outcomes yield shadow scores while deterministic selection remains active. Version 5.8.0 and Phase 8 are recorded and typecheck and focused tests pass.
+- [x] AC1: Local outcomes yield shadow scores while deterministic selection remains active. Version 5.8.0 and Phase 8 are recorded and typecheck and focused tests pass. verified: npm run typecheck passed and npx vitest run test/retrieval-policy.test.ts passed 11/11 including shadow conflicts and fallback
 
 ## Steps
 
-- [ ] Implement scoring and recording, update metadata and verify fallback and routing tests (AC1)
+- [x] Implement scoring and recording, update metadata and verify fallback and routing tests (AC1) verified: npm run typecheck passed and npx vitest run test/retrieval-policy.test.ts passed 11/11 including shadow conflicts and fallback
 
 ## Risks
 
