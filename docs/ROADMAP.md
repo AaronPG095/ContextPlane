@@ -107,7 +107,7 @@ The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active u
 
 ### Milestone 3 — Session delivery (`v3.8`–`v4.0`)
 - [x] **Phase 8 (`v3.8`):** Offer opt-in session deduplication using content hashes and recoverable handles.
-- [ ] **Phase 9 (`v3.9`):** Publish replay fixtures for TokenHUD, ADW and router consumers using local contracts.
+- [x] **Phase 9 (`v3.9`):** Publish replay fixtures for TokenHUD, ADW and router consumers using local contracts.
 - [ ] **Phase 10 (`v4.0`):** Compare fixed retrieval policies by task and budget in offline replay before enabling optional selection.
 
 See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md) for phase gates, evidence requirements and dependencies.
