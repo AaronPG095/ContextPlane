@@ -143,7 +143,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ### Milestone 2 — Reliability & Parity (`v5.4`–`v5.6`)
 - [x] **Phase 4 (`v5.4`):** **Agent task evaluation harness:** Realistic lookup, debugging, impact-analysis, and edit tasks with token cost & recovery metrics.
 - [x] **Phase 5 (`v5.5`):** **Cross-client conformance:** Shared CLI, stdio, and HTTP scenarios, plus supported-client smoke tests.
-- [ ] **Phase 6 (`v5.6`):** **Core modularization:** Separate retrieval, indexing, rendering, and transport responsibilities.
+- [x] **Phase 6 (`v5.6`):** **Core modularization:** Separate retrieval, indexing, rendering, and transport responsibilities. [Plan](plans/CGK-Plan-Era6-Phase6-Core-Modularization-2026-12.plan.md).
 
 ### Milestone 3 — Scale & Autonomy (`v5.7`–`v6.0`)
 - [ ] **Phase 7 (`v5.7`):** **Multi-agent coordination:** Integrate edit leases, ownership, expiry, and worktree isolation.

@@ -7,7 +7,7 @@ import {
   type SymbolSearchHit,
   type SymbolStore,
 } from '../store/symbols.js';
-import { budgetPage } from './response-budget.js';
+import { layoutSymbols, numberLines, renderSymbolPage } from '../render/formatters.js';
 
 export interface ReadSymbolInput {
   rootDir: string;
@@ -154,7 +154,6 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
 
   const items: ReadSymbolResult[] = found.map((sym) => {
     const slice = rawLines.slice(sym.start_line - 1, sym.end_line);
-    const numbered = slice.map((text, idx) => `L${sym.start_line + idx}: ${text}`);
     const span = symbolSpan(source, sym);
     return {
       file,
@@ -162,25 +161,14 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
       start_line: sym.start_line,
       end_line: sym.end_line,
       hash: sha256(span ? source.slice(span.start, span.end) : slice.join('\n')),
-      content: numbered.join('\n'),
+      content: numberLines(slice, sym.start_line),
     };
   });
 
-  const separator = '\n---\n';
-  let body = '';
-  const itemRanges = items.map((item) => {
-    if (body) body += separator;
-    const sectionStart = body.length;
-    body += `## ${item.symbol} (L${item.start_line}-L${item.end_line}) hash=${item.hash}${store.memoryTags(file, item.symbol)}\n`;
-    const start = body.length;
-    body += item.content;
-    return { item, sectionStart, start, end: body.length };
-  });
-
-  const dependencyRanges: Array<{ hit: SymbolSearchHit; start: number; end: number }> = [];
+  const sections = items.map(item => ({ item, tags: store.memoryTags(file, item.symbol) }));
+  const depMap = new Map<string, SymbolSearchHit>();
   if (input.includeDeps) {
     const ownDeclarations = new Set(found.map((s) => JSON.stringify([file, s.qualified_name, s.start_line])));
-    const depMap = new Map<string, SymbolSearchHit>();
     for (const sym of found) {
       const hits = store.getOneHopDependencies(file, sym.start_line, sym.end_line, 15, sym);
       for (const hit of hits) {
@@ -189,17 +177,10 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
         if (!depMap.has(key)) depMap.set(key, hit);
       }
     }
-    if (depMap.size > 0) {
-      body += `${separator}## Dependencies (1-hop)`;
-      for (const hit of depMap.values()) {
-        body += '\n';
-        const start = body.length;
-        body += `  ${hit.rel_path}:L${hit.start_line} [${hit.kind}] ${hit.signature}`;
-        dependencyRanges.push({ hit, start, end: body.length });
-      }
-    }
   }
 
+  const layout = layoutSymbols(sections, [...depMap.values()]);
+  const { body } = layout;
   const layoutHash = sha256(JSON.stringify([fullPath, input.symbols, !!input.includeDeps, body]));
   if (cursor && cursor[3] !== layoutHash) throw new Error(STALE_CURSOR);
   const offset = cursor ? Number(cursor[1]) : 0;
@@ -207,27 +188,5 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
     throw new Error('Invalid read_symbol cursor offset.');
   }
 
-  const prefix = file.length <= 1024 ? `${file}:\n` : 'Source:\n';
-  const cursorAt = (end: number) => `${end}.${sourceHash}.${layoutHash}`;
-  const { end, footer } = budgetPage(body, offset, prefix, (end) =>
-    `\n... (continue read_symbol with the same arguments and cursor="${cursorAt(end)}")`,
-  );
-  const content = body.slice(offset, end) + footer;
-  const pageItems = itemRanges
-    .filter((range) => range.sectionStart < end && range.end > offset)
-    .map(({ item, start, end: itemEnd }) => ({
-      ...item,
-      content: body.slice(Math.max(start, offset), Math.min(itemEnd, end)),
-    }));
-
-  return {
-    file,
-    items: pageItems,
-    dependencies: dependencyRanges
-      .filter((range) => range.start >= offset && range.end <= end)
-      .map((range) => range.hit),
-    content,
-    text: prefix + content,
-    ...(footer ? { continuation: cursorAt(end) } : {}),
-  };
+  return renderSymbolPage(file, layout, offset, (end) => `${end}.${sourceHash}.${layoutHash}`);
 }

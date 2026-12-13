@@ -1,7 +1,7 @@
 ---
 title: Plan - Refactor: Era6 Phase6 Core Modularization
 ticket: local://CGK:CGK-Plan-Era6-Phase6-Core-Modularization-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era6-Phase6-Core-Modularization-2026-12
 agent: Codex
+branch: feat/v5.6-core-modularization
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-13
 ---
 # Era6 Phase6 Core Modularization
 
@@ -28,14 +31,14 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Rendering is isolated and existing exports and output survive unit and conformance tests.
-- [ ] AC2: Both manifests report 5.6.0, Phase 6 is checked and typecheck passes.
+- [x] AC1: Rendering is isolated and existing exports and output survive unit and conformance tests. verified: Typecheck passed, 6/6 core and conformance tests passed, all root versions 5.6.0 and Phase 6 checked
+- [x] AC2: Both manifests report 5.6.0, Phase 6 is checked and typecheck passes. verified: Typecheck passed, 6/6 core and conformance tests passed, all root versions 5.6.0 and Phase 6 checked
 
 ## Steps
 
-- [ ] Lock existing behaviour with characterization tests before structural changes (AC1)
-- [ ] Extract formatters and connect callers (AC1)
-- [ ] Update release metadata and verify (AC2)
+- [x] Lock existing behaviour with characterization tests before structural changes (AC1) verified: Baseline core-modularization test passed
+- [x] Extract formatters and connect callers (AC1) verified: Typecheck passed, 6/6 core and conformance tests passed, all root versions 5.6.0 and Phase 6 checked
+- [x] Update release metadata and verify (AC2) verified: Typecheck passed, 6/6 core and conformance tests passed, all root versions 5.6.0 and Phase 6 checked
 
 ## Risks
 
@@ -52,3 +55,4 @@ Index schema changes, new tools and publishing.
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-13 21:48 UTC, Codex (handoff): Done: Extracted rendering and updated v5.6.0 metadata. Typecheck and 19 targeted tests passed.; Next: Open PR after approval; Open: none; Tree: 8 dirty file(s)

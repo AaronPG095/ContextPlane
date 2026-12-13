@@ -18,6 +18,7 @@ import type { SymbolStore } from './store/symbols.js';
 import type { RecordToolEventInput, TelemetryStore } from './store/telemetry.js';
 import { editSymbol, editSymbols } from './tools/edit-symbol.js';
 import { findReferences } from './tools/find-references.js';
+import { formatEdit, formatEdits } from './render/formatters.js';
 import { readSymbolsWithRefresh } from './tools/read-symbol.js';
 import { repoMap } from './tools/repo-map.js';
 import { SessionDedupCache } from './store/session-dedup.js';
@@ -364,7 +365,7 @@ function registerSession({
       await editSymbol(ws.symbolStore, {
         rootDir: ws.rootDir, file, symbol, expectedHash: expected_hash, replacement,
       }, (target) => ws.index.refreshFile(target));
-      const text = `Edited ${file}: ${symbol}`;
+      const text = formatEdit(file, symbol);
       safeRecord(ws.telemetryStore, {
         tool: 'edit_symbol',
         target: `${file}#${symbol}`,
@@ -406,7 +407,7 @@ function registerSession({
       })), verify_command === undefined
         ? undefined
         : () => runVerifier(verify_command, ws.rootDir));
-      const text = `Edited ${edits.length} symbol${edits.length === 1 ? '' : 's'}${verify_command ? ' and verified' : ''}.`;
+      const text = formatEdits(edits.length, !!verify_command);
       safeRecord(ws.telemetryStore, {
         tool: 'edit_symbols',
         target: edits.map(({ file, symbol }) => `${file}#${symbol}`).join(','),
