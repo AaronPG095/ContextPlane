@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era4 Roadmap
 ticket: local://CGK:CGK-Plan-Era4-Roadmap-2026-12
-status: in-progress
+status: shipped
 priority: 
 state: 
 due: 
@@ -22,6 +22,7 @@ reviewProvenance: session-id
 reviewModel: gpt-6.3-astra
 baseBranch: main
 reviewFingerprint: b608e88d0c59c3801b27ab9b9608a06d10249e13bcc43d707e245f614c6651ae
+pr: https://github.com/AaronPG095/ContextPlane/pull/61
 ---
 # Era4 Roadmap
 
