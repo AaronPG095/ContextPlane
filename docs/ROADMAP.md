@@ -85,7 +85,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 
 #### Phase 1: v3.1 — Establish navigation benchmark
 - [x] Era 4 blueprint and roadmap approved — `docs/plans/CGK-Plan-Era4-Roadmap-2026-12.plan.md`
-- [ ] Establish repeatable navigation benchmark and stage timings; confirm stable targets, post-edit correctness and baseline measurements. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Benchmark-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#first-experiment--v31).
+- [x] Establish repeatable navigation benchmark and stage timings; confirm stable targets, post-edit correctness and baseline measurements. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Benchmark-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#first-experiment--v31).
 
 #### Phase 2: v3.2 — Optimize measured bottleneck
 - [ ] Optimize the largest reproducible source of delay in one path, only when paired before/after runs exceed the measured noise threshold without correctness or output-size regression. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Optimization-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
@@ -102,7 +102,7 @@ The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active u
 ### Milestone 2 — Evidence quality (`v3.4`–`v3.7`)
 - [ ] **Phase 4 (`v3.4`):** Add versioned search tasks with expected declarations, required evidence and deliberate negative cases; separate tuning and held-out fixtures.
 - [ ] **Phase 5 (`v3.5`):** Compare lexical, current hybrid and optional graph-assisted search on held-out tasks.
-- [ ] **Phase 6 (`v3.6`):** Pilot read-only SCIP import for one language only where fixtures show unresolved references.
+- [ ] **Phase 6 (`v3.6`):** Evaluate gaps in the existing SCIP import (`index --scip`) against fixtures; extend it only if a measured unresolved-reference gap remains.
 - [ ] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.
 
 ### Milestone 3 — Session delivery (`v3.8`–`v4.0`)

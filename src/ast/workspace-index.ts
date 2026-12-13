@@ -22,6 +22,10 @@ export class WorkspaceIndex {
     }
   }
 
+  get watcherActive(): boolean {
+    return this.watcher?.active ?? false;
+  }
+
   async ensureIndexed(): Promise<void> {
     if (this.watcher?.active) {
       try {

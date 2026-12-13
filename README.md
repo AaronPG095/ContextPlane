@@ -3,7 +3,7 @@
 A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **OpenAI Codex**, **Google Antigravity / Gemini**, and **Cursor**) that cuts token burn by **89–97%** on verbose tool outputs and multi-file code exploration—without sacrificing accuracy.
 
 - **Zero native build dependencies on Windows:** Use the latest Node.js 22 release with built-in SQLite FTS5 support. Source indexing uses `web-tree-sitter` (WASM).
-- **v3.0.0:** Live session context budgets and a loopback JSON/SSE feed for TokenHUD, with a prompt-cache input stability signal.
+- **v3.1.0:** Repeatable navigation profiling with correctness checks and per-stage timing summaries.
 - The eight-tool `tools/list` payload stays under **900 `o200k_base` tokens**.
 
 ---
@@ -64,6 +64,8 @@ npm run build
 
 Run `npm run bench` after building to exercise the MCP server over stdio. The gate checks that `tools/list` stays under 900 `o200k_base` tokens, preserves diagnostics and exact evidence, and cuts token counts by at least 60% on the failure fixture and 40% on the noisy query and long-line fixtures, including follow-up requests and responses.
 It also checks for at least 40% lower peak Node RSS on a 64 MiB mixed-stream command capture, comparing bounded capture with in-memory buffering in separate processes.
+
+Run `npm run bench:nav` to build and run the navigation benchmark's correctness smoke. Add `-- --mode profile` for timing samples; profiling defaults to the exact-query case on the small fixture in warm state with on-demand refresh, 30 measured repetitions and five warmups. Select `--state cold|reopened|warm|edited|all`, `--size small|large`, `--case exact|ambiguous|miss|overview|scoped|all`, and `--refresh watch|fallback|on-demand|all`; profiling also accepts `--repetitions N` and `--warmups N`. Use `--json <path>` to write the aggregate report instead of printing it. Timings are informational until repeat runs establish variance. Reports include aggregate measurements and fixture counts, not source text or absolute paths.
 
 Run `node scripts/smoke-tarball.mjs` after building to pack and install the npm package in a temporary directory. It checks CLI exit codes, the MCP handshake and package version, WASM symbol indexing, and exact output recovery with `fetch_chunk`. Pass an output directory to retain `verified.tgz` and its SHA-256 checksum. The publish workflow checks that checksum and publishes the smoke-tested tarball.
 

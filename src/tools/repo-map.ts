@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { personalizedPageRank } from '../ast/pagerank.js';
 import { resolveIndexImports } from '../ast/binding-resolver.js';
 import { normalizeRelPath, type SymbolStore } from '../store/symbols.js';
@@ -26,7 +27,9 @@ function gitPaths(rootDir: string, args: string[]): string[] {
   }
 }
 
-function getSeeds(input: RepoMapInput, files: ReadonlyMap<string, number>): Set<number> {
+type StageReporter = (stage: string, ms: number) => void;
+
+function getSeeds(input: RepoMapInput, files: ReadonlyMap<string, number>, onStage?: StageReporter): Set<number> {
   const indexed = (paths: string[]) => new Set(paths.flatMap((path) => {
     const index = files.get(normalizeRelPath(path));
     return index === undefined ? [] : [index];
@@ -34,15 +37,19 @@ function getSeeds(input: RepoMapInput, files: ReadonlyMap<string, number>): Set<
   if (input.focus_files !== undefined) return indexed(input.focus_files);
   if (!input.rootDir) return new Set();
 
+  const started = performance.now();
   const changed = indexed([
     ...gitPaths(input.rootDir, ['ls-files', '--modified', '--others', '--exclude-standard', '-z']),
     ...gitPaths(input.rootDir, ['diff', '--cached', '--name-only', '--no-renames', '--relative', '-z']),
   ]);
-  if (changed.size > 0) return changed;
-  return indexed(gitPaths(input.rootDir, ['log', '-n', '20', '--name-only', '--format=', '-z', '--relative']));
+  const seeds = changed.size > 0
+    ? changed
+    : indexed(gitPaths(input.rootDir, ['log', '-n', '20', '--name-only', '--format=', '-z', '--relative']));
+  onStage?.('git', performance.now() - started);
+  return seeds;
 }
 
-function rankRepoMap(graph: ReturnType<SymbolStore['getRepoMapGraph']>, input: RepoMapInput) {
+function rankRepoMap(graph: ReturnType<SymbolStore['getRepoMapGraph']>, seeds: Set<number>) {
   const { files, symbols, references } = graph;
   const fileById = new Map(files.map((file, index) => [file.id, index]));
   const fileByPath = new Map(files.map((file, index) => [file.rel_path, index]));
@@ -60,11 +67,10 @@ function rankRepoMap(graph: ReturnType<SymbolStore['getRepoMapGraph']>, input: R
     edges[files.length + index].add(fileById.get(symbol.file_id)!);
   }
 
-  const focused = getSeeds(input, fileByPath);
-  const seeds = focused.size > 0 ? focused : new Set(fileById.values());
+  const effectiveSeeds = seeds.size > 0 ? seeds : new Set(fileById.values());
   const scores = personalizedPageRank(
     edges.map((neighbors) => [...neighbors].sort((a, b) => a - b)),
-    seeds,
+    effectiveSeeds,
   );
   const byRank = (a: number, b: number) => scores[b] - scores[a] || a - b;
   const byFile = files.map(() => [] as number[]);
@@ -95,38 +101,51 @@ export interface RepoMapResult {
 export function repoMap(
   store: SymbolStore,
   input: RepoMapInput = {},
+  onStage?: StageReporter,
 ): RepoMapResult {
   const limit = input.limit ?? 50;
   const prefix = input.path ? normalizeRelPath(input.path) : '';
 
   if (input.query && input.query.trim().length > 0) {
+    const searchStarted = performance.now();
     const hits = store.searchSymbols(input.query, limit, prefix);
+    onStage?.('search', performance.now() - searchStarted);
     if (hits.length === 0) {
+      const renderStarted = performance.now();
       const message = `(no symbols matched "${input.query.trim()}")`;
-      return {
+      const result = {
         files_count: 0,
         omitted_count: 0,
         content: message.length <= RESPONSE_CHAR_BUDGET ? message : '(no symbols matched)',
       };
+      onStage?.('rendering', performance.now() - renderStarted);
+      return result;
     }
+    const renderStarted = performance.now();
     const lines = hits.map(
       (h) => `${h.rel_path}:L${h.start_line} [${h.kind}] ${h.qualified_name}${store.memoryTags(h.rel_path, h.qualified_name)} — ${h.signature}`,
     );
     const { content, included } = budgetRows(
       lines, 0, (count) => `... (+${count} more hits; narrow query or path)`,
     );
-    return {
+    const result = {
       files_count: new Set(hits.slice(0, included).map((h) => h.rel_path)).size,
       omitted_count: hits.length - included,
       content,
     };
+    onStage?.('rendering', performance.now() - renderStarted);
+    return result;
   }
 
   const maxDepth = input.depth;
   const maxSyms = input.maxSymbolsPerFile ?? 8;
 
+  const graphStarted = performance.now();
   const graph = store.getRepoMapGraph();
-  const filtered = rankRepoMap(graph, input).filter((entry) => {
+  onStage?.('graph', performance.now() - graphStarted);
+  const seeds = getSeeds(input, new Map(graph.files.map((file, index) => [file.rel_path, index])), onStage);
+  const rankingStarted = performance.now();
+  const filtered = rankRepoMap(graph, seeds).filter((entry) => {
     if (prefix && entry.rel_path !== prefix && !entry.rel_path.startsWith(`${prefix}/`)) return false;
     if (maxDepth === undefined) return true;
     const relToPrefix = prefix
@@ -138,11 +157,16 @@ export function repoMap(
     const segments = relToPrefix.split('/').length - 1;
     return segments <= maxDepth;
   });
+  onStage?.('ranking_filter', performance.now() - rankingStarted);
 
   if (filtered.length === 0) {
-    return { files_count: 0, omitted_count: 0, content: '(no indexed files match)' };
+    const renderStarted = performance.now();
+    const result = { files_count: 0, omitted_count: 0, content: '(no indexed files match)' };
+    onStage?.('rendering', performance.now() - renderStarted);
+    return result;
   }
 
+  const renderStarted = performance.now();
   const selected = filtered.slice(0, limit);
   const omittedCount = filtered.length - selected.length;
 
@@ -161,11 +185,13 @@ export function repoMap(
     omittedCount,
     (count) => includedNotice(count, omittedCount),
   );
-  return {
+  const result = {
     files_count: included,
     omitted_count: filtered.length - included,
     content,
   };
+  onStage?.('rendering', performance.now() - renderStarted);
+  return result;
 }
 
 function includedNotice(count: number, limitOmissions: number): string {
