@@ -77,6 +77,41 @@ See architecture blueprint: [Next-Era Architecture](architecture/CGK-Blueprint-N
 
 ---
 
+## Active Milestone
+
+### Milestone 1 — Navigation performance (`v3.1`–`v3.3`)
+
+See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md). Aaron approved: “Approved. Update the roadmap and then Loop through milestone one”.
+
+#### Phase 1: v3.1 — Establish navigation benchmark
+- [x] Era 4 blueprint and roadmap approved — `docs/plans/CGK-Plan-Era4-Roadmap-2026-12.plan.md`
+- [ ] Establish repeatable navigation benchmark and stage timings; confirm stable targets, post-edit correctness and baseline measurements. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Benchmark-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#first-experiment--v31).
+
+#### Phase 2: v3.2 — Optimize measured bottleneck
+- [ ] Optimize the largest reproducible source of delay in one path, only when paired before/after runs exceed the measured noise threshold without correctness or output-size regression. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Optimization-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
+
+#### Phase 3: v3.3 — Add justified derived-result reuse
+- [ ] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
+
+---
+
+## Later Era 4 Milestones (outside the active queue)
+
+The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active under Milestone 1; these later phases remain candidates and require their own approval before entering the active queue.
+
+### Milestone 2 — Evidence quality (`v3.4`–`v3.7`)
+- [ ] **Phase 4 (`v3.4`):** Add versioned search tasks with expected declarations, required evidence and deliberate negative cases; separate tuning and held-out fixtures.
+- [ ] **Phase 5 (`v3.5`):** Compare lexical, current hybrid and optional graph-assisted search on held-out tasks.
+- [ ] **Phase 6 (`v3.6`):** Pilot read-only SCIP import for one language only where fixtures show unresolved references.
+- [ ] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.
+
+### Milestone 3 — Session delivery (`v3.8`–`v4.0`)
+- [ ] **Phase 8 (`v3.8`):** Offer opt-in session deduplication using content hashes and recoverable handles.
+- [ ] **Phase 9 (`v3.9`):** Publish replay fixtures for TokenHUD, ADW and router consumers using local contracts.
+- [ ] **Phase 10 (`v4.0`):** Compare fixed retrieval policies by task and budget in offline replay before enabling optional selection.
+
+See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md) for phase gates, evidence requirements and dependencies.
+
 ## Workflow & Prompt-Cache Principles
 
 - **Deterministic Outputs:** Keep `AGENTS.md`, tool schemas (under `900` `o200k_base` tokens), and `repo_map` output strictly deterministic (no volatile timestamps) to maximize LLM prompt-cache hit rates.
