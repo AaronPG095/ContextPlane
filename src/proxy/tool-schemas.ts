@@ -92,3 +92,59 @@ export function gatewayTool(tool: Tool, shrinkSchemas: boolean): Tool {
   }
   return exposed;
 }
+
+export interface CollapsedToolRegistry {
+  tools: Tool[];
+  routes: Map<string, Map<string, string>>;
+}
+
+export function collapseToolSchemas(tools: Tool[]): CollapsedToolRegistry {
+  const groups = new Map<string, Array<{ verb: string; tool: Tool }>>();
+  for (const tool of tools) {
+    const sep = tool.name.search(/[_-]/);
+    const domain = sep > 0 ? tool.name.slice(0, sep) : tool.name;
+    const verb = sep > 0 ? tool.name.slice(sep + 1) : 'run';
+    const list = groups.get(domain) ?? [];
+    list.push({ verb, tool });
+    groups.set(domain, list);
+  }
+
+  const collapsed: Tool[] = [];
+  const routes = new Map<string, Map<string, string>>();
+  for (const [domain, entries] of groups) {
+    if (entries.length === 1) {
+      collapsed.push(entries[0].tool);
+      continue;
+    }
+    const verbMap = new Map<string, string>();
+    for (const e of entries) verbMap.set(e.verb, e.tool.name);
+    routes.set(domain, verbMap);
+    collapsed.push({
+      name: domain,
+      description: `Domain router for ${domain} (${entries.length} operations; pass verb='help' for details).`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          verb: { type: 'string', enum: [...verbMap.keys(), 'help'] },
+          args: { type: 'object' },
+        },
+        required: ['verb'],
+      },
+    });
+  }
+  return { tools: collapsed, routes };
+}
+
+export function resolveCollapsedCall(
+  registry: CollapsedToolRegistry,
+  domain: string,
+  verb: string,
+  args: Record<string, unknown> = {},
+): { toolName: string; args: Record<string, unknown> } | { help: string[] } {
+  const verbMap = registry.routes.get(domain);
+  if (!verbMap) return { toolName: domain, args };
+  if (verb === 'help') return { help: [...verbMap.keys()] };
+  const target = verbMap.get(verb);
+  if (!target) throw new Error(`Unknown verb "${verb}" for domain "${domain}"`);
+  return { toolName: target, args };
+}
