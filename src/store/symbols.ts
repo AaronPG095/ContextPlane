@@ -7,6 +7,7 @@ import { buildSafeFtsQuery } from './artifacts.js';
 import { withTransaction } from './db.js';
 import { writeScipSnapshot, type ScipSnapshot } from './scip-snapshot.js';
 import { hybridSearch } from './semantic.js';
+import { selectRetrievalPolicy, type RetrievalPolicy } from '../tools/retrieval-policy.js';
 import { federatedImpact } from './federation.js';
 import { QueryMemoCache } from './query-memo.js';
 import { historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
@@ -685,10 +686,14 @@ export class SymbolStore {
       .all(...parameters, Math.max(1, limit)) as unknown as SymbolRefRecord[];
   }
 
-  searchSymbols(query: string, limit = 30, pathPrefix?: string): SymbolSearchHit[] {
+  searchSymbols(
+    query: string, limit = 30, pathPrefix?: string, policy = selectRetrievalPolicy(),
+  ): SymbolSearchHit[] {
     const trimmed = query.trim();
     if (!trimmed) return [];
-    const max = Math.max(1, limit);
+    const max = Math.max(1, Math.min(limit, policy?.limit ?? limit));
+    const graphAssist = policy?.graphAssist ?? (process.env.CONTEXTPLANE_GRAPH_SEARCH === '1');
+    const rank = (hits: SymbolSearchHit[]) => graphAssist ? this.applyGraphBoost(hits) : hits;
     const ftsQuery = buildSafeFtsQuery(trimmed);
     const prefix = pathPrefix ? normalizeRelPath(pathPrefix) : '';
     const scope = prefix
@@ -696,9 +701,9 @@ export class SymbolStore {
       : '';
     const scopeParams = prefix ? [prefix, `${prefix}/`, `${prefix}/`] : [];
 
-    if (this.hybrid) {
+    if (policy?.semantic ?? this.hybrid) {
       const hits = hybridSearch(this.db, trimmed, max, scope, scopeParams);
-      if (hits.length > 0) return this.applyGraphBoost(hits);
+      if (hits.length > 0) return rank(hits);
     }
 
     if (ftsQuery) {
@@ -717,14 +722,14 @@ export class SymbolStore {
              LIMIT ?`,
           )
           .all(`${ftsQuery} OR docstring : (${docstringQuery})`, ...scopeParams, max) as unknown as SymbolSearchHit[];
-        if (rows.length > 0) return this.applyGraphBoost(rows);
+        if (rows.length > 0) return rank(rows);
       } catch {
         // Fall back to LIKE below.
       }
     }
 
     const escaped = trimmed.replace(/[\\%_]/g, (m) => `\\${m}`);
-    return this.db
+    const rows = this.db
       .prepare(
         `SELECT f.rel_path, s.qualified_name, s.kind, s.signature, s.start_line, s.end_line
          FROM symbols s
@@ -735,6 +740,7 @@ export class SymbolStore {
          LIMIT ?`,
       )
       .all(`%${escaped}%`, `%${escaped}%`, `%${escaped}%`, ...scopeParams, max) as unknown as SymbolSearchHit[];
+    return rank(rows);
   }
 
   getOneHopDependencies(
@@ -767,23 +773,32 @@ export class SymbolStore {
   }
 
   private applyGraphBoost(hits: SymbolSearchHit[]): SymbolSearchHit[] {
-    if (process.env.CONTEXTPLANE_GRAPH_SEARCH !== '1' || hits.length <= 2) return hits;
-    const anchor = hits[0].qualified_name;
+    if (hits.length <= 2) return hits;
+    const anchor = hits[0];
+    type Location = Pick<SymbolSearchHit, 'rel_path' | 'qualified_name' | 'start_line'>;
+    const key = (hit: Location) => `${hit.rel_path}\0${hit.qualified_name}\0${hit.start_line}`;
     const connected = new Set<string>();
     try {
       const rows = this.db.prepare(
-        `SELECT DISTINCT c.caller_qualified_name AS name FROM symbol_calls c WHERE c.callee_qualified_name = ?
-         UNION
-         SELECT DISTINCT c.callee_qualified_name AS name FROM symbol_calls c WHERE c.caller_qualified_name = ?`,
-      ).all(anchor, anchor) as Array<{ name: string }>;
-      for (const r of rows) connected.add(r.name);
+        `WITH anchor AS (
+           SELECT s.id FROM symbols s JOIN files f ON f.id = s.file_id
+           WHERE f.rel_path = ? AND s.qualified_name = ? AND s.start_line = ?
+         )
+         SELECT f.rel_path, s.qualified_name, s.start_line FROM symbols s JOIN files f ON f.id = s.file_id
+         WHERE s.id IN (
+           SELECT caller_symbol_id FROM symbol_calls WHERE callee_symbol_id IN (SELECT id FROM anchor)
+           UNION
+           SELECT callee_symbol_id FROM symbol_calls WHERE caller_symbol_id IN (SELECT id FROM anchor)
+         )`,
+      ).all(anchor.rel_path, anchor.qualified_name, anchor.start_line) as Location[];
+      for (const r of rows) connected.add(key(r));
     } catch {
       return hits;
     }
     if (connected.size === 0) return hits;
     const rest = hits.slice(1);
-    const boosted = rest.filter((h) => connected.has(h.qualified_name));
-    const other = rest.filter((h) => !connected.has(h.qualified_name));
+    const boosted = rest.filter((h) => connected.has(key(h)));
+    const other = rest.filter((h) => !connected.has(key(h)));
     return [hits[0], ...boosted, ...other];
   }
 }
