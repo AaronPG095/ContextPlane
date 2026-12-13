@@ -7,6 +7,49 @@ import { openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
 import { repoMap } from '../src/tools/repo-map.js';
 import { RETRIEVAL_POLICIES, selectRetrievalPolicy } from '../src/tools/retrieval-policy.js';
+import { recordPolicyOutcome, selectAdaptivePolicy } from '../src/retrieval/policy.js';
+
+describe('Adaptive retrieval in shadow mode', () => {
+  const query = { taskType: 'impact', budgetChars: 10000 } as const;
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('records local outcomes without changing the active policy', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined);
+    recordPolicyOutcome('lexical_tight', true, 500);
+    recordPolicyOutcome('lexical_tight', false, 500);
+    recordPolicyOutcome('graph_deep', true, -1);
+    const result = selectAdaptivePolicy(query);
+    expect(result.scores).toEqual({ lexical_tight: 1 / 3 });
+    expect(result.shadow.name).toBe('lexical_tight');
+    expect(result.active.name).toBe('graph_deep');
+    expect(selectAdaptivePolicy(query, []).scores).toEqual({});
+  });
+
+  it('rewards cheaper successes and preserves the explicit override', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'graph_deep');
+    const result = selectAdaptivePolicy({ taskType: 'lookup', budgetChars: 1000 }, [
+      { policyName: 'lexical_tight', success: true, tokens: 3000 },
+      { policyName: 'hybrid_balanced', success: true, tokens: 1000 },
+    ]);
+    expect(result.scores).toEqual({ lexical_tight: 0.25, hybrid_balanced: 0.5 });
+    expect(result.shadow.name).toBe('hybrid_balanced');
+    expect(result.active.name).toBe('graph_deep');
+  });
+
+  it('falls back to task and budget for missing, failed or tied evidence', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined);
+    const tight = selectAdaptivePolicy({ ...query, budgetChars: 3000 }, []);
+    expect(tight.active.name).toBe('lexical_tight');
+    expect(tight.shadow).toBe(tight.active);
+    expect(selectAdaptivePolicy(query, [
+      { policyName: 'lexical_tight', success: false, tokens: 0 },
+    ]).shadow.name).toBe('graph_deep');
+    expect(selectAdaptivePolicy(query, [
+      { policyName: 'lexical_tight', success: true, tokens: 100 },
+      { policyName: 'graph_deep', success: true, tokens: 100 },
+    ]).shadow.name).toBe('graph_deep');
+  });
+});
 
 describe('Offline retrieval policy replay (v4.0)', () => {
   it('selects deterministic policy by task type and budget', () => {
