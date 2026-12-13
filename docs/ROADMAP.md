@@ -118,7 +118,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 
 ### Milestone 1 — Immediate Leverage (Wiring & Hardening, `v4.1`–`v4.3`)
 - [x] **Phase 1 (`v4.1`):** Wire `assembleEvidenceSet`, `SessionDedupCache`, and `selectRetrievalPolicy` live into MCP (`server.ts`) & CLI (`cli.ts`), keeping `tools/list` `<900` tokens.
-- [ ] **Phase 2 (`v4.2`):** Production-harden Streamable HTTP daemon (idle session expiry) and publish `contextplane@4.2.0` to npm.
+- [x] **Phase 2 (`v4.2`):** Production-harden Streamable HTTP daemon (idle session expiry) and publish `contextplane@4.2.0` to npm.
 - [ ] **Phase 3 (`v4.3`):** Consolidate `LanguageIndexAdapter` across TS/JS, Python, Rust, and C# to shrink `src/ast/extract.ts`.
 
 ### Milestone 2 — Context Rot Prevention & Progressive Disclosure (`v4.4`–`v4.6`)
