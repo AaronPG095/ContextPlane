@@ -148,7 +148,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ### Milestone 3 — Scale & Autonomy (`v5.7`–`v6.0`)
 - [x] **Phase 7 (`v5.7`):** **Multi-agent coordination:** Integrate edit leases, ownership, expiry, and worktree isolation. [Plan](plans/CGK-Plan-Era6-Phase7-Multi-Agent-Coordination-2026-12.plan.md)
 - [x] **Phase 8 (`v5.8`):** **Adaptive retrieval routing:** Shadow-mode policy selection informed by local task outcomes. [Plan](plans/CGK-Plan-Era6-Phase8-Adaptive-Retrieval-Routing-2026-12.plan.md)
-- [ ] **Phase 9 (`v6.0`):** **Autonomous context optimization:** Bounded policy promotion, local observability, rollback, and stable public contracts (`contextplane@6.0.0` npm publish).
+- [x] **Phase 9 (`v6.0`):** **Autonomous context optimization:** Bounded policy promotion, local observability, rollback, and stable public contracts. [Plan](plans/CGK-Plan-Era6-Phase9-Autonomous-Context-Optimization-2026-12.plan.md). npm publication of `contextplane@6.0.0` pending.
 
 ## Workflow & Prompt-Cache Principles
 
