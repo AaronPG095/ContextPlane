@@ -493,6 +493,20 @@ async function main(): Promise<void> {
     await runEvidenceCli(rest.slice(1), rootDir, dbPath);
     return;
   }
+  if (sub === 'state') {
+    const json = rest.includes('--json');
+    const [{ getDefaultDbPath, openDatabase }, { buildSessionState }] = await Promise.all([
+      import('./store/db.js'), import('./tools/session-state.js'),
+    ]);
+    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+    try {
+      const state = buildSessionState(db);
+      console.log(json ? JSON.stringify(state, null, 2) : `${state.markdown}\n\nstate-hash: ${state.hash}`);
+    } finally {
+      db.close();
+    }
+    return;
+  }
   if (sub === 'rot') {
     const json = rest.includes('--json');
     const [{ getDefaultDbPath, openDatabase }, { auditContextRot }] = await Promise.all([

@@ -123,7 +123,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 
 ### Milestone 2 — Context Rot Prevention & Progressive Disclosure (`v4.4`–`v4.6`)
 - [x] **Phase 4 (`v4.4`):** **Context Rot Auditor (`contextplane rot`):** Inspect session ledgers/transcripts for repeated-read waste, bloat spikes, and soft context-rot warnings.
-- [ ] **Phase 5 (`v4.5`):** **Progressive Disclosure Working-Set (`contextplane state`):** Auto-maintain a compact, hash-addressed session state summary for lossless `/compact` resets.
+- [x] **Phase 5 (`v4.5`):** **Progressive Disclosure Working-Set (`contextplane state`):** Auto-maintain a compact, hash-addressed session state summary for lossless `/compact` resets.
 - [ ] **Phase 6 (`v4.6`):** **MCP Proxy Verb-Dispatch (`contextplane proxy --collapse`):** Collapse multi-tool upstream MCP servers into domain routers + on-demand schema help.
 
 ### Milestone 3 — Demand-Driven Query Engine & Swarm Context Fabric (`v4.7`–`v5.0`)
