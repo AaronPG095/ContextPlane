@@ -11,6 +11,14 @@ export class WorkingSetBus {
   readonly dedupCache = new SessionDedupCache();
   private readonly leases = new Map<string, EditLease>();
 
+  deliverForAgent(agentId: string, payload: string, revision?: number | string, expand = false) {
+    return this.dedupCache.deliverForAgent(agentId, payload, revision, expand);
+  }
+
+  recover(handle: string): string | undefined {
+    return this.dedupCache.recover(handle);
+  }
+
   private expire(now: number): void {
     for (const [key, lease] of this.leases) {
       if (lease.expiresAt <= now) this.leases.delete(key);

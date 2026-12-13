@@ -138,7 +138,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ### Milestone 1 — Immediate Leverage (`v5.1`–`v5.3`)
 - [x] **Phase 1 (`v5.1`):** **Evaluation ratchet & baseline gate:** Capture `v5.0` baselines, CI regression enforcement, and docs reconciliation.
 - [x] **Phase 2 (`v5.2`):** **Unified policy execution:** Apply `selectRetrievalPolicy` consistently across live lexical/hybrid/graph paths.
-- [ ] **Phase 3 (`v5.3`):** **Evidence continuity:** Agent-scoped delivery receipts, revision-aware handles, and explicit recovery.
+- [x] **Phase 3 (`v5.3`):** **Evidence continuity:** Agent-scoped delivery receipts, revision-aware handles, and explicit recovery.
 
 ### Milestone 2 — Reliability & Parity (`v5.4`–`v5.6`)
 - [ ] **Phase 4 (`v5.4`):** **Agent task evaluation harness:** Realistic lookup, debugging, impact-analysis, and edit tasks with token cost & recovery metrics.

@@ -7,7 +7,7 @@ export interface DedupResult {
 }
 
 export class SessionDedupCache {
-  private readonly store = new Map<string, string>();
+  private readonly store = new Map<string, { payload: string; recipients: Set<string | undefined> }>();
   private readonly maxEntries: number;
 
   constructor(maxEntries = 256) {
@@ -19,21 +19,35 @@ export class SessionDedupCache {
   }
 
   deliver(payload: string, expand = false): DedupResult {
+    // Legacy workspace deliveries share one receipt distinct from every named agent.
+    return this.deliverForAgent(undefined, payload, undefined, expand);
+  }
+
+  deliverForAgent(
+    agentId: string | undefined,
+    payload: string,
+    revision?: number | string,
+    expand = false,
+  ): DedupResult {
     const hash = createHash('sha256').update(payload).digest('hex').slice(0, 12);
-    const handle = `dedup:${hash}`;
-    const existing = this.store.get(handle);
-    if (existing !== undefined && !expand) {
+    const handle = revision === undefined ? `dedup:${hash}` : `dedup:${hash}@r${revision}`;
+    let entry = this.store.get(handle);
+    if (!entry) {
+      if (this.store.size >= this.maxEntries) {
+        const oldest = this.store.keys().next().value;
+        if (oldest !== undefined) this.store.delete(oldest);
+      }
+      entry = { payload, recipients: new Set() };
+      this.store.set(handle, entry);
+    }
+    if (entry.recipients.has(agentId) && !expand) {
       return {
         deduplicated: true,
         handle,
         content: `[${handle} — unchanged in workspace, re-read with dedup=false to expand]`,
       };
     }
-    if (this.store.size >= this.maxEntries && !this.store.has(handle)) {
-      const oldest = this.store.keys().next().value;
-      if (oldest !== undefined) this.store.delete(oldest);
-    }
-    this.store.set(handle, payload);
+    entry.recipients.add(agentId);
     return {
       deduplicated: false,
       handle,
@@ -42,7 +56,7 @@ export class SessionDedupCache {
   }
 
   recover(handle: string): string | undefined {
-    return this.store.get(handle);
+    return this.store.get(handle)?.payload;
   }
 
   get size(): number {
