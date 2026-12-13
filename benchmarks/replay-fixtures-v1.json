@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "tokenhud": {
+    "sessionId": "session-replay-001",
+    "tools": ["run_compact", "repo_map", "read_symbol"],
+    "totalRawTokens": 24500,
+    "totalOutputTokens": 2150,
+    "savedTokens": 22350,
+    "budgetPct": 10.75
+  },
+  "adw": {
+    "plan": "docs/plans/CGK-Plan-Era4-Replay-Fixtures-2026-12.plan.md",
+    "filesChanged": 4,
+    "testsPassed": true,
+    "verdict": "pass"
+  },
+  "router": {
+    "task": "pr_summary",
+    "privacy": "non_sensitive",
+    "estimatedTokens": 420,
+    "route": "free_cloud"
+  }
+}
