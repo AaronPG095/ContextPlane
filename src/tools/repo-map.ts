@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { personalizedPageRank } from '../ast/pagerank.js';
 import { resolveIndexImports } from '../ast/binding-resolver.js';
@@ -127,6 +129,36 @@ export interface RepoMapResult {
  * exported symbols (with line counts), or searches symbols via FTS5 when
  * `query` is provided.
  */
+const repoMapCache = new WeakMap<SymbolStore, Map<string, RepoMapResult>>();
+const MAX_CACHE_ENTRIES = 32;
+
+function findGitDir(rootDir: string): string | undefined {
+  let dir = rootDir;
+  for (let i = 0; i < 8; i++) {
+    const candidate = join(dir, '.git');
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return undefined;
+}
+
+function gitStateFingerprint(rootDir?: string): string {
+  if (!rootDir) return 'noroot';
+  const gitDir = findGitDir(rootDir);
+  if (!gitDir) return 'nogit';
+  const statPart = (rel: string) => {
+    try {
+      const s = statSync(join(gitDir, rel));
+      return `${s.mtimeMs}:${s.size}`;
+    } catch {
+      return 'none';
+    }
+  };
+  return `${statPart('HEAD')}|${statPart('index')}`;
+}
+
 export function repoMap(
   store: SymbolStore,
   input: RepoMapInput = {},
@@ -168,6 +200,25 @@ export function repoMap(
 
   const maxDepth = input.depth;
   const maxSyms = input.maxSymbolsPerFile ?? 8;
+
+  const cacheKey = [
+    store.getGeneration(),
+    gitStateFingerprint(input.rootDir),
+    prefix,
+    maxDepth ?? '',
+    limit,
+    maxSyms,
+    input.focus_files !== undefined ? `F:${input.focus_files.join(',')}` : 'G',
+  ].join('\0');
+  let storeCache = repoMapCache.get(store);
+  const cached = storeCache?.get(cacheKey);
+  if (cached) {
+    onStage?.('graph', 0);
+    if (input.focus_files === undefined && input.rootDir) onStage?.('git', 0);
+    onStage?.('ranking_filter', 0);
+    onStage?.('rendering', 0);
+    return cached;
+  }
 
   const graphStarted = performance.now();
   const graph = store.getRepoMapGraph();
@@ -219,6 +270,15 @@ export function repoMap(
     omitted_count: filtered.length - included,
     content,
   };
+  if (!storeCache) {
+    storeCache = new Map();
+    repoMapCache.set(store, storeCache);
+  }
+  if (storeCache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = storeCache.keys().next().value;
+    if (oldest !== undefined) storeCache.delete(oldest);
+  }
+  storeCache.set(cacheKey, result);
   onStage?.('rendering', performance.now() - renderStarted);
   return result;
 }
