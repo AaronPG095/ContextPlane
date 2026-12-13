@@ -1,4 +1,7 @@
-import { type SymbolStore } from '../store/symbols.js';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { QueryMemoCache } from '../store/query-memo.js';
+import { normalizeRelPath, type SymbolStore } from '../store/symbols.js';
 import { readSymbol } from './read-symbol.js';
 import { budgetRows, RESPONSE_CHAR_BUDGET } from './response-budget.js';
 
@@ -17,11 +20,23 @@ export interface EvidenceSetResult {
   content: string;
 }
 
+const evidence = new QueryMemoCache<EvidenceSetResult>();
+
 export function assembleEvidenceSet(
   store: SymbolStore,
   input: EvidenceSetInput,
 ): EvidenceSetResult {
   const maxChars = Math.max(400, Math.min(RESPONSE_CHAR_BUDGET, input.maxChars ?? RESPONSE_CHAR_BUDGET));
+  // Preserve readSymbol's stale-index checks for edits before the next refresh.
+  const file = normalizeRelPath(input.file);
+  const stat = statSync(resolve(input.rootDir, file), { bigint: true, throwIfNoEntry: false });
+  if (!stat) return buildEvidence(store, input);
+  const key = JSON.stringify([input.rootDir, file, input.symbol, maxChars,
+    String(stat.ino), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.size)]);
+  return evidence.getOrCompute(store, key, () => buildEvidence(store, input), input.rootDir);
+}
+
+function buildEvidence(store: SymbolStore, input: EvidenceSetInput): EvidenceSetResult {
   const target = readSymbol(store, {
     rootDir: input.rootDir,
     file: input.file,
