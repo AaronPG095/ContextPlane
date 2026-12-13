@@ -19,6 +19,17 @@ describe('WorkingSetBus', () => {
       expect(b.dedupCache.deliver(payload)).toMatchObject({ deduplicated: true, handle });
       expect(b.dedupCache.recover(handle)).toBe(payload);
 
+      const evidence = a.deliverForAgent('a', payload, 7);
+      expect(evidence.content).toBe(payload);
+      expect(evidence.handle).toMatch(/@r7$/);
+      expect(a.deliverForAgent('a', payload, 7).deduplicated).toBe(true);
+      expect(b.deliverForAgent('b', payload, 7)).toEqual(evidence);
+      expect(b.deliverForAgent('b', payload, 7).deduplicated).toBe(true);
+      expect(b.deliverForAgent('b', payload, 7, true)).toEqual(evidence);
+      const updated = b.deliverForAgent('b', 'changed', 8);
+      expect(a.recover(updated.handle)).toBe('changed');
+      expect(b.recover(evidence.handle)).toBe(payload);
+
       expect(a.acquireLease('shared', 'a', 60_000)).toBe(true);
       expect(b.acquireLease('shared', 'b', 60_000)).toBe(false);
       expect(b.releaseLease('shared', 'b')).toBe(false);
