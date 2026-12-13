@@ -493,6 +493,25 @@ async function main(): Promise<void> {
     await runEvidenceCli(rest.slice(1), rootDir, dbPath);
     return;
   }
+  if (sub === 'rot') {
+    const json = rest.includes('--json');
+    const [{ getDefaultDbPath, openDatabase }, { auditContextRot }] = await Promise.all([
+      import('./store/db.js'), import('./tools/context-rot.js'),
+    ]);
+    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+    try {
+      const rows = db.prepare(
+        'SELECT tool, target, returned_chars AS returnedChars, baseline_chars AS baselineChars FROM tool_events ORDER BY id ASC',
+      ).all() as Array<{ tool: string; target: string; returnedChars: number; baselineChars: number }>;
+      const report = auditContextRot(rows);
+      console.log(json
+        ? JSON.stringify(report, null, 2)
+        : `Context Rot: ${report.status} (~${report.estimatedTokens} tokens, ${report.repeatedReads.length} repeated, ${report.bloatSpikes.length} spikes)`);
+    } finally {
+      db.close();
+    }
+    return;
+  }
 
   if (sub === 'edit-symbols') {
     await runEditSymbolsCli(rest.slice(1), rootDir, dbPath);
