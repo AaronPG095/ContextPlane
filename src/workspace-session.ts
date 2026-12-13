@@ -6,6 +6,7 @@ import { ArtifactStore } from './store/artifacts.js';
 import { getDefaultDbPath, openDatabase } from './store/db.js';
 import { SymbolStore } from './store/symbols.js';
 import { TelemetryStore } from './store/telemetry.js';
+import { WorkingSetBus } from './store/working-set-bus.js';
 
 export interface WorkspaceOptions {
   rootDir?: string;
@@ -16,6 +17,7 @@ export interface WorkspaceOptions {
 }
 
 interface WorkspaceContext {
+  readonly workingSetBus: WorkingSetBus;
   rootDir: string;
   db: DatabaseSync;
   artifactStore: ArtifactStore;
@@ -69,6 +71,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     }
     return {
       rootDir: wsRoot,
+      workingSetBus: new WorkingSetBus(),
       db: wsDb,
       artifactStore: wsArtifactStore,
       symbolStore: wsSymbolStore,
