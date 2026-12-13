@@ -100,7 +100,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active under Milestone 1; these later phases remain candidates and require their own approval before entering the active queue.
 
 ### Milestone 2 — Evidence quality (`v3.4`–`v3.7`)
-- [ ] **Phase 4 (`v3.4`):** Add versioned search tasks with expected declarations, required evidence and deliberate negative cases; separate tuning and held-out fixtures.
+- [x] **Phase 4 (`v3.4`):** Add versioned search tasks with expected declarations, required evidence and deliberate negative cases; separate tuning and held-out fixtures.
 - [ ] **Phase 5 (`v3.5`):** Compare lexical, current hybrid and optional graph-assisted search on held-out tasks.
 - [ ] **Phase 6 (`v3.6`):** Evaluate gaps in the existing SCIP import (`index --scip`) against fixtures; extend it only if a measured unresolved-reference gap remains.
 - [ ] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.

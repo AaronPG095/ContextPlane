@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "tuning": [
+    {
+      "id": "tune-001",
+      "query": "repoMap",
+      "expectedDeclarations": ["repoMap"],
+      "requiredEvidence": ["src/tools/repo-map.ts"],
+      "negative": false
+    },
+    {
+      "id": "tune-002",
+      "query": "SymbolStore",
+      "expectedDeclarations": ["SymbolStore"],
+      "requiredEvidence": ["src/store/symbols.ts"],
+      "negative": false
+    },
+    {
+      "id": "tune-003",
+      "query": "openDatabase",
+      "expectedDeclarations": ["openDatabase"],
+      "requiredEvidence": ["src/store/db.ts"],
+      "negative": false
+    }
+  ],
+  "heldOut": [
+    {
+      "id": "hold-001",
+      "query": "personalizedPageRank",
+      "expectedDeclarations": ["personalizedPageRank"],
+      "requiredEvidence": ["src/ast/pagerank.ts"],
+      "negative": false
+    },
+    {
+      "id": "hold-002",
+      "query": "ArtifactStore",
+      "expectedDeclarations": ["ArtifactStore"],
+      "requiredEvidence": ["src/store/artifacts.ts"],
+      "negative": false
+    },
+    {
+      "id": "hold-003",
+      "query": "quantumFluxCapacitor",
+      "expectedDeclarations": [],
+      "requiredEvidence": [],
+      "negative": true
+    }
+  ]
+}
