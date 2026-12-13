@@ -91,7 +91,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 - [x] Optimize the largest reproducible source of delay in one path, only when paired before/after runs exceed the measured noise threshold without correctness or output-size regression. Plan: `docs/plans/CGK-Plan-Era4-Navigation-Optimization-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
 
 #### Phase 3: v3.3 — Add justified derived-result reuse
-- [ ] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
+- [x] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
 
 ---
 
