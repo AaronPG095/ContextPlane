@@ -27,21 +27,50 @@ function gitPaths(rootDir: string, args: string[]): string[] {
   }
 }
 
+function gitStatusPaths(rootDir: string): string[] {
+  try {
+    const out = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--', '.'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    });
+    const entries = out.split('\0');
+    const paths: string[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      if (entry.length < 4) continue;
+      const xy = entry.slice(0, 2);
+      const path = entry.slice(3);
+      if (path) paths.push(path);
+      if ((xy[0] === 'R' || xy[0] === 'C') && i + 1 < entries.length) {
+        i++;
+      }
+    }
+    return paths;
+  } catch {
+    return [];
+  }
+}
+
 type StageReporter = (stage: string, ms: number) => void;
 
 function getSeeds(input: RepoMapInput, files: ReadonlyMap<string, number>, onStage?: StageReporter): Set<number> {
   const indexed = (paths: string[]) => new Set(paths.flatMap((path) => {
-    const index = files.get(normalizeRelPath(path));
-    return index === undefined ? [] : [index];
+    const norm = normalizeRelPath(path);
+    const direct = files.get(norm);
+    if (direct !== undefined) return [direct];
+    const matches: number[] = [];
+    for (const [rel, index] of files) {
+      if (norm.endsWith(`/${rel}`)) matches.push(index);
+    }
+    return matches;
   }));
   if (input.focus_files !== undefined) return indexed(input.focus_files);
   if (!input.rootDir) return new Set();
 
   const started = performance.now();
-  const changed = indexed([
-    ...gitPaths(input.rootDir, ['ls-files', '--modified', '--others', '--exclude-standard', '-z']),
-    ...gitPaths(input.rootDir, ['diff', '--cached', '--name-only', '--no-renames', '--relative', '-z']),
-  ]);
+  const changed = indexed(gitStatusPaths(input.rootDir));
   const seeds = changed.size > 0
     ? changed
     : indexed(gitPaths(input.rootDir, ['log', '-n', '20', '--name-only', '--format=', '-z', '--relative']));
