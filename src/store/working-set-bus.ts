@@ -27,14 +27,29 @@ export class WorkingSetBus {
 
   /** The current owner can renew a lease without releasing it first. */
   acquireLease(symbolKey: string, agentId: string, ttlMs: number): boolean {
+    return this.setLease(symbolKey, agentId, ttlMs, false);
+  }
+
+  /** Renewal must never recreate a released or expired lease. */
+  renewLease(symbolKey: string, agentId: string, ttlMs: number): boolean {
+    return this.setLease(symbolKey, agentId, ttlMs, true);
+  }
+
+  private setLease(symbolKey: string, agentId: string, ttlMs: number, requireOwner: boolean): boolean {
     const now = Date.now();
     const expiresAt = now + ttlMs;
-    if (ttlMs <= 0 || !Number.isSafeInteger(expiresAt)) return false;
+    if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(expiresAt)) return false;
     this.expire(now);
     const current = this.leases.get(symbolKey);
-    if (current && current.agentId !== agentId) return false;
+    if (current ? current.agentId !== agentId : requireOwner) return false;
     this.leases.set(symbolKey, { symbolKey, agentId, expiresAt });
     return true;
+  }
+
+  getLease(symbolKey: string): EditLease | undefined {
+    this.expire(Date.now());
+    const lease = this.leases.get(symbolKey);
+    return lease && { ...lease };
   }
 
   releaseLease(symbolKey: string, agentId: string): boolean {

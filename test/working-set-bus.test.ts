@@ -31,14 +31,52 @@ describe('WorkingSetBus', () => {
       expect(b.recover(evidence.handle)).toBe(payload);
 
       expect(a.acquireLease('shared', 'a', 60_000)).toBe(true);
+      expect(b.getLease('shared')?.agentId).toBe('a');
+      expect(b.renewLease('shared', 'b', 60_000)).toBe(false);
+      expect(b.renewLease('shared', 'a', 60_000)).toBe(true);
       expect(b.acquireLease('shared', 'b', 60_000)).toBe(false);
       expect(b.releaseLease('shared', 'b')).toBe(false);
       expect(a.releaseLease('shared', 'a')).toBe(true);
+      expect(b.getLease('shared')).toBeUndefined();
+      expect(a.renewLease('shared', 'a', 60_000)).toBe(false);
       expect(b.acquireLease('shared', 'b', 60_000)).toBe(true);
     } finally {
       await Promise.all([first.release(), second.release()]);
       await sessions.close();
     }
+  });
+
+  it('isolates file leases between workspace buses and protects ownership from snapshot edits', () => {
+    const first = new WorkingSetBus();
+    const other = new WorkingSetBus();
+    const key = 'src/shared.ts';
+    expect(first.acquireLease(key, 'a', 60_000)).toBe(true);
+    expect(other.acquireLease(key, 'b', 60_000)).toBe(true);
+    const snapshot = first.getLease(key)!;
+    snapshot.agentId = 'b';
+    expect(first.getLease(key)?.agentId).toBe('a');
+    expect(first.releaseLease(key, 'b')).toBe(false);
+    expect(other.getLease(key)?.agentId).toBe('b');
+  });
+
+  it('renews from now and rejects stale owners at and after expiry', () => {
+    vi.useFakeTimers();
+    const bus = new WorkingSetBus();
+    const key = 'src/shared.ts#run';
+    expect(bus.acquireLease(key, 'a', 10)).toBe(true);
+    vi.advanceTimersByTime(8);
+    expect(bus.renewLease(key, 'a', 12)).toBe(true);
+    expect(bus.renewLease(key, 'b', 100)).toBe(false);
+    expect(bus.getLease(key)).toEqual({ symbolKey: key, agentId: 'a', expiresAt: Date.now() + 12 });
+    vi.advanceTimersByTime(11);
+    expect(bus.acquireLease(key, 'b', 10)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(bus.getLease(key)).toBeUndefined();
+    expect(bus.renewLease(key, 'a', 10)).toBe(false);
+    expect(bus.acquireLease(key, 'b', 10)).toBe(true);
+    expect(bus.renewLease(key, 'a', 10)).toBe(false);
+    vi.advanceTimersByTime(10);
+    expect(bus.renewLease(key, 'b', 10)).toBe(false);
   });
 
   it('expires leases at the deadline, including when acquiring without listing', () => {
@@ -58,9 +96,13 @@ describe('WorkingSetBus', () => {
     expect(bus.listLeases()).toEqual([]);
   });
 
-  it.each([0, -1, NaN, Infinity])('rejects invalid TTL %s', ttl => {
+  it.each([0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER])('rejects invalid TTL %s', ttl => {
+    vi.useFakeTimers();
     const bus = new WorkingSetBus();
     expect(bus.acquireLease('one', 'a', ttl)).toBe(false);
     expect(bus.listLeases()).toEqual([]);
+    expect(bus.acquireLease('one', 'a', 10)).toBe(true);
+    expect(bus.renewLease('one', 'a', ttl)).toBe(false);
+    expect(bus.getLease('one')?.expiresAt).toBe(Date.now() + 10);
   });
 });

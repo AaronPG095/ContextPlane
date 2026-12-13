@@ -146,7 +146,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 6 (`v5.6`):** **Core modularization:** Separate retrieval, indexing, rendering, and transport responsibilities. [Plan](plans/CGK-Plan-Era6-Phase6-Core-Modularization-2026-12.plan.md).
 
 ### Milestone 3 — Scale & Autonomy (`v5.7`–`v6.0`)
-- [ ] **Phase 7 (`v5.7`):** **Multi-agent coordination:** Integrate edit leases, ownership, expiry, and worktree isolation.
+- [x] **Phase 7 (`v5.7`):** **Multi-agent coordination:** Integrate edit leases, ownership, expiry, and worktree isolation. [Plan](plans/CGK-Plan-Era6-Phase7-Multi-Agent-Coordination-2026-12.plan.md)
 - [ ] **Phase 8 (`v5.8`):** **Adaptive retrieval routing:** Shadow-mode policy selection informed by local task outcomes.
 - [ ] **Phase 9 (`v6.0`):** **Autonomous context optimization:** Bounded policy promotion, local observability, rollback, and stable public contracts (`contextplane@6.0.0` npm publish).
 
