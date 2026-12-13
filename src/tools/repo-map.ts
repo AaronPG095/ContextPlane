@@ -6,6 +6,7 @@ import { personalizedPageRank } from '../ast/pagerank.js';
 import { resolveIndexImports } from '../ast/binding-resolver.js';
 import { normalizeRelPath, type SymbolStore } from '../store/symbols.js';
 import { budgetRows, RESPONSE_CHAR_BUDGET } from './response-budget.js';
+import { selectRetrievalPolicy } from './retrieval-policy.js';
 
 export interface RepoMapInput {
   path?: string;
@@ -164,7 +165,11 @@ export function repoMap(
   input: RepoMapInput = {},
   onStage?: StageReporter,
 ): RepoMapResult {
-  const limit = input.limit ?? 50;
+  const limit = input.limit ?? (
+    process.env.CONTEXTPLANE_RETRIEVAL_POLICY
+      ? selectRetrievalPolicy('explore', RESPONSE_CHAR_BUDGET).limit
+      : 50
+  );
   const prefix = input.path ? normalizeRelPath(input.path) : '';
 
   if (input.query && input.query.trim().length > 0) {

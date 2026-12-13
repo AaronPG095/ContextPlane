@@ -20,6 +20,7 @@ import { editSymbol, editSymbols } from './tools/edit-symbol.js';
 import { findReferences } from './tools/find-references.js';
 import { readSymbolsWithRefresh } from './tools/read-symbol.js';
 import { repoMap } from './tools/repo-map.js';
+import { SessionDedupCache } from './store/session-dedup.js';
 import { measuredFetchChunk, measuredRunCompact, recordToolEvent } from './tools/measured-artifacts.js';
 import { symbolOutline } from './tools/symbol-outline.js';
 import { runVerifier } from './tools/verify-command.js';
@@ -140,6 +141,7 @@ function registerSession({
     name: 'contextplane',
     version: readPackageVersion(),
   });
+  let dedupCache: SessionDedupCache | undefined;
   const safeRecord = (telemetry: TelemetryStore, input: RecordToolEventInput): void =>
     recordToolEvent(telemetry, sessionId, input);
 
@@ -251,15 +253,18 @@ function registerSession({
       await reportProgress(extra, 1, 'Preparing repository index');
       await ws.index.ensureIndexed();
       const res = repoMap(ws.symbolStore, { path, depth, limit, query, focus_files, rootDir: ws.rootDir });
+      const delivered = SessionDedupCache.isEnabled()
+        ? (dedupCache ??= new SessionDedupCache()).deliver(res.content).content
+        : res.content;
       safeRecord(ws.telemetryStore, {
         tool: 'repo_map',
         target: query ? `query:${query}` : (path ?? '.'),
         baselineChars: res.content.length,
-        returnedChars: res.content.length,
+        returnedChars: delivered.length,
         durationMs: Date.now() - started,
       });
       await reportProgress(extra, 2, 'Repository map ready');
-      return { content: [{ type: 'text', text: res.content }] };
+      return { content: [{ type: 'text', text: delivered }] };
     }),
   );
 
