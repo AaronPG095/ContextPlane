@@ -65,7 +65,7 @@ Solid lines describe the proposed request and accounting flow. Instrumentation s
 
 - Use [OpenTelemetry spans](https://opentelemetry.io/docs/concepts/signals/traces/) as a model for measuring nested operations. Start with a local monotonic timer and benchmark-only records. Avoid double-counting child time.
 - Use [SQLite FTS5 ranking](https://www.sqlite.org/fts5.html#the_bm25_function) as a lexical control. Compare the existing hybrid search and any graph signal on identical candidates before changing defaults.
-- Evaluate [SCIP](https://github.com/scip-code/scip) for offline declaration and reference exchange. Start with a small read-only fixture. Keep Tree-sitter available when external indexes are missing, ambiguous or stale.
+- Evaluate the existing [SCIP import](../../README.md#compiler-backed-indexing) against fixtures for unresolved-reference gaps. Extend it only when a measured gap remains; keep Tree-sitter available when external indexes are missing, ambiguous or stale.
 
 ## Contracts & Invariants
 
@@ -77,7 +77,7 @@ Solid lines describe the proposed request and accounting flow. Instrumentation s
 
 ### First experiment — v3.1
 
-Extend [nav-bench.ts](../../benchmarks/nav-bench.ts) and [run.ts](../../benchmarks/run.ts). Keep the existing token benchmarks. Add a separate report so an older result remains interpretable.
+Add a separate navigation profiling command and report alongside the existing token benchmarks so older results remain interpretable.
 
 | Dimension | Cases |
 |---|---|
@@ -113,7 +113,7 @@ Each row describes a proposed outcome for a separately approved plan. A version 
 |---|---|---|
 | 4 · v3.4 | Add versioned search tasks with expected declarations, required evidence and deliberate negative cases. Separate tuning and held-out fixtures. | Report recall at five, reciprocal rank, false positives, total tokens and calls per completed task. Keep failures visible per language. |
 | 5 · v3.5 | Compare lexical, current hybrid and optional graph-assisted search. | Promote a variant only if held-out quality improves without losing exact matches or exceeding the declared latency and token budgets. |
-| 6 · v3.6 | Pilot read-only SCIP import for one language where fixtures show unresolved references. | Resolve a previously missed reference and reject stale, conflicting and out-of-scope records. Drop the adapter if no measured gap exists. |
+| 6 · v3.6 | Evaluate gaps in the existing SCIP import (`index --scip`) where fixtures show unresolved references; extend it only if a measured gap remains. | Resolve a previously missed reference and reject stale, conflicting and out-of-scope records. Make no duplicate import path if the existing implementation covers the gap. |
 | 7 · v3.7 | Assemble a bounded evidence set from selected declarations, callers and tests. Reserve space for omitted-item notices. | Required evidence remains reachable under tight budgets. Compare total tokens including follow-ups against ordinary navigation. |
 
 ### Milestone 3 — Session delivery

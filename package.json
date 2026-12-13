@@ -1,6 +1,6 @@
 {
   "name": "contextplane",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -46,6 +46,7 @@
     "pretest": "npm run build",
     "test": "node --no-warnings ./node_modules/vitest/vitest.mjs run",
     "bench": "node --no-warnings ./node_modules/tsx/dist/cli.mjs benchmarks/run.ts",
+    "bench:nav": "npm run build && node --no-warnings benchmarks/navigation-profile.mjs",
     "prepublishOnly": "npm run typecheck && npm run build && npm test && npm run bench && node scripts/smoke-tarball.mjs"
   },
   "devDependencies": {

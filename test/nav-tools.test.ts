@@ -26,6 +26,28 @@ describe('Navigation tools (repoMap, symbolOutline, readSymbol, findReferences)'
     }
   });
 
+  it('reports optional repo-map stage timings without changing results', () => {
+    const db = openDatabase(':memory:');
+    dbs.push(db);
+    const store = new SymbolStore(db);
+    store.upsertFileIndex({
+      relPath: 'src/entry.ts', lang: 'typescript', sha256: 'test', mtimeMs: 0, lineCount: 1, refs: [],
+      symbols: [{ name: 'entry', qualifiedName: 'entry', kind: 'function', isExported: true,
+        signature: 'export function entry()', startLine: 1, endLine: 1 }],
+    });
+
+    const stages: Array<[string, number]> = [];
+    const normal = repoMap(store);
+    expect(repoMap(store, {}, (stage, ms) => stages.push([stage, ms]))).toEqual(normal);
+    expect(stages.map(([stage]) => stage)).toEqual(['graph', 'ranking_filter', 'rendering']);
+    expect(stages.every(([, ms]) => Number.isFinite(ms) && ms >= 0)).toBe(true);
+
+    stages.length = 0;
+    const search = repoMap(store, { query: 'entry' });
+    expect(repoMap(store, { query: 'entry' }, (stage, ms) => stages.push([stage, ms]))).toEqual(search);
+    expect(stages.map(([stage]) => stage)).toEqual(['search', 'rendering']);
+  });
+
   it('scopes FTS and LIKE before ranking and limiting, with literal path boundaries', () => {
     const db = openDatabase(':memory:');
     dbs.push(db);
