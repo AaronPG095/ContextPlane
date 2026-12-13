@@ -64,6 +64,8 @@ npm run build
 
 `npm run build` emits runtime code from `src/` into `dist/src/`. `npm run typecheck` also covers benchmarks.
 
+Run `npm run ratchet` to check the v5.0 baseline in `benchmarks/baseline-v5.json`. Every search mode must pass at least three tuning and three held-out cases. Each replay policy must pass at least three held-out cases, and `tools/list` must stay below 900 `o200k_base` tokens. A failed check exits with a nonzero status.
+
 Run `npm run bench` after building to exercise the MCP server over stdio. The gate checks that `tools/list` stays under 900 `o200k_base` tokens, preserves diagnostics and exact evidence, and cuts token counts by at least 60% on the failure fixture and 40% on the noisy query and long-line fixtures, including follow-up requests and responses.
 It also checks for at least 40% lower peak Node RSS on a 64 MiB mixed-stream command capture, comparing bounded capture with in-memory buffering in separate processes.
 
