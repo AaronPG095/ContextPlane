@@ -106,7 +106,7 @@ The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active u
 - [x] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.
 
 ### Milestone 3 — Session delivery (`v3.8`–`v4.0`)
-- [ ] **Phase 8 (`v3.8`):** Offer opt-in session deduplication using content hashes and recoverable handles.
+- [x] **Phase 8 (`v3.8`):** Offer opt-in session deduplication using content hashes and recoverable handles.
 - [ ] **Phase 9 (`v3.9`):** Publish replay fixtures for TokenHUD, ADW and router consumers using local contracts.
 - [ ] **Phase 10 (`v4.0`):** Compare fixed retrieval policies by task and budget in offline replay before enabling optional selection.
 
