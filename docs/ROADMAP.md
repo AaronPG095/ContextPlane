@@ -112,6 +112,25 @@ The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active u
 
 See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md) for phase gates, evidence requirements and dependencies.
 
+---
+
+## Era 5 — Context Rot Prevention, Progressive Disclosure & Demand-Driven Fabric (`v4.1` → `v5.0`)
+
+### Milestone 1 — Immediate Leverage (Wiring & Hardening, `v4.1`–`v4.3`)
+- [x] **Phase 1 (`v4.1`):** Wire `assembleEvidenceSet`, `SessionDedupCache`, and `selectRetrievalPolicy` live into MCP (`server.ts`) & CLI (`cli.ts`), keeping `tools/list` `<900` tokens.
+- [ ] **Phase 2 (`v4.2`):** Production-harden Streamable HTTP daemon (idle session expiry) and publish `contextplane@4.2.0` to npm.
+- [ ] **Phase 3 (`v4.3`):** Consolidate `LanguageIndexAdapter` across TS/JS, Python, Rust, and C# to shrink `src/ast/extract.ts`.
+
+### Milestone 2 — Context Rot Prevention & Progressive Disclosure (`v4.4`–`v4.6`)
+- [ ] **Phase 4 (`v4.4`):** **Context Rot Auditor (`contextplane rot`):** Inspect session ledgers/transcripts for repeated-read waste, bloat spikes, and soft context-rot warnings.
+- [ ] **Phase 5 (`v4.5`):** **Progressive Disclosure Working-Set (`contextplane state`):** Auto-maintain a compact, hash-addressed session state summary for lossless `/compact` resets.
+- [ ] **Phase 6 (`v4.6`):** **MCP Proxy Verb-Dispatch (`contextplane proxy --collapse`):** Collapse multi-tool upstream MCP servers into domain routers + on-demand schema help.
+
+### Milestone 3 — Demand-Driven Query Engine & Swarm Context Fabric (`v4.7`–`v5.0`)
+- [ ] **Phase 7 (`v4.7`):** **Demand-Driven Query Memoization:** Dependency-tracked invalidation for `repo_map`, `impact`, and `evidence`.
+- [ ] **Phase 8 (`v4.8`):** **Cross-Agent Shared Working-Set Bus:** Share `SessionDedupCache` handles and symbol edit leases across swarm agents on the HTTP/IPC daemon.
+- [ ] **Phase 9 (`v5.0`):** **Unified `v5.0` Eval Gate & npm Release:** Combined navigation, recall, context-rot, and proxy-compression CI gate + `contextplane@5.0.0` npm publish.
+
 ## Workflow & Prompt-Cache Principles
 
 - **Deterministic Outputs:** Keep `AGENTS.md`, tool schemas (under `900` `o200k_base` tokens), and `repo_map` output strictly deterministic (no volatile timestamps) to maximize LLM prompt-cache hit rates.

@@ -148,6 +148,25 @@ async function runImpactCli(args: string[], rootDir: string, dbPath?: string): P
   }
 }
 
+async function runEvidenceCli(args: string[], rootDir: string, dbPath?: string): Promise<void> {
+  const [file, symbol] = args;
+  if (args.length !== 2 || !file.trim() || !symbol.trim()) {
+    throw new Error('Usage: contextplane [--root <dir>] [--db <path>] evidence <file> <symbol>');
+  }
+  const [{ indexWorkspace }, { getDefaultDbPath, openDatabase }, { SymbolStore }, { assembleEvidenceSet }] = await Promise.all([
+    import('./ast/indexer.js'), import('./store/db.js'), import('./store/symbols.js'), import('./tools/evidence-set.js'),
+  ]);
+  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+  try {
+    const store = new SymbolStore(db);
+    await indexWorkspace(store, rootDir);
+    const res = assembleEvidenceSet(store, { rootDir, file, symbol });
+    console.log(res.content);
+  } finally {
+    db.close();
+  }
+}
+
 async function runEditSymbolsCli(args: string[], rootDir: string, dbPath?: string): Promise<void> {
   const usage = 'Usage: contextplane [--root <dir>] [--db <path>] edit-symbols <edits.json> [--verify <command>]';
   const inputPath = args[0];
@@ -468,6 +487,10 @@ async function main(): Promise<void> {
 
   if (sub === 'impact') {
     await runImpactCli(rest.slice(1), rootDir, dbPath);
+    return;
+  }
+  if (sub === 'evidence') {
+    await runEvidenceCli(rest.slice(1), rootDir, dbPath);
     return;
   }
 
