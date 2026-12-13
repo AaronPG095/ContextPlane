@@ -8,15 +8,32 @@ interface HttpOptions extends GatekeeperServerOptions {
   host?: string;
   port?: number;
   token?: string;
+  idleTimeoutMs?: number;
 }
 
 export async function startHttpServer({
-  host = '127.0.0.1', port = 3000, token = process.env.CONTEXTPLANE_HTTP_TOKEN, ...options
+  host = '127.0.0.1',
+  port = 3000,
+  token = process.env.CONTEXTPLANE_HTTP_TOKEN,
+  idleTimeoutMs = Number(process.env.CONTEXTPLANE_HTTP_IDLE_MS ?? 30 * 60 * 1000),
+  ...options
 }: HttpOptions = {}) {
   if (token !== undefined && !token.trim()) throw new Error('Empty HTTP token');
   const secret = token && Buffer.from(token);
   const workspace = createGatekeeperServer(options);
-  const sessions = new Map<string, StreamableHTTPServerTransport>();
+  const sessions = new Map<string, { transport: StreamableHTTPServerTransport; lastActivity: number }>();
+  const sweepInterval = idleTimeoutMs > 0
+    ? setInterval(() => {
+        const cutoff = Date.now() - idleTimeoutMs;
+        for (const [key, entry] of sessions) {
+          if (entry.lastActivity < cutoff) {
+            sessions.delete(key);
+            void entry.transport.close().catch(() => {});
+          }
+        }
+      }, Math.max(25, Math.min(idleTimeoutMs, 60_000)))
+    : undefined;
+  sweepInterval?.unref();
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.url !== '/mcp') return res.writeHead(404).end();
@@ -43,16 +60,17 @@ export async function startHttpServer({
     }
     const id = req.headers['mcp-session-id'];
     if (id !== undefined) {
-      const transport = typeof id === 'string' && sessions.get(id);
-      if (!transport) return res.writeHead(404).end();
-      return transport.handleRequest(req, res);
+      const entry = typeof id === 'string' && sessions.get(id);
+      if (!entry) return res.writeHead(404).end();
+      entry.lastActivity = Date.now();
+      return entry.transport.handleRequest(req, res);
     }
     if (req.method !== 'POST') return res.writeHead(400).end();
 
     const session = workspace.createSession();
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: randomUUID,
-      onsessioninitialized: (key) => { sessions.set(key, transport); },
+      onsessioninitialized: (key) => { sessions.set(key, { transport, lastActivity: Date.now() }); },
       onsessionclosed: (key) => { sessions.delete(key); },
     });
     try {
@@ -82,6 +100,7 @@ export async function startHttpServer({
   const hostname = address.family === 'IPv6' ? `[${address.address}]` : address.address;
   let closing: Promise<void> | undefined;
   async function shutdown() {
+    if (sweepInterval) clearInterval(sweepInterval);
     const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
     server.closeAllConnections();
     sessions.clear();
