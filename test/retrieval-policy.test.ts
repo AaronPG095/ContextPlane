@@ -1,4 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, it, expect, vi } from 'vitest';
+import { indexWorkspace } from '../src/ast/indexer.js';
+import { openDatabase } from '../src/store/db.js';
+import { SymbolStore } from '../src/store/symbols.js';
+import { repoMap } from '../src/tools/repo-map.js';
 import { RETRIEVAL_POLICIES, selectRetrievalPolicy } from '../src/tools/retrieval-policy.js';
 
 describe('Offline retrieval policy replay (v4.0)', () => {
@@ -12,5 +19,67 @@ describe('Offline retrieval policy replay (v4.0)', () => {
       'hybrid_balanced',
       'graph_deep',
     ]);
+  });
+});
+
+describe('Live retrieval policy execution', () => {
+  const db = openDatabase(':memory:');
+  const store = new SymbolStore(db);
+  const hybrid = new SymbolStore(db, true);
+
+  beforeAll(async () => {
+    const root = mkdtempSync(join(tmpdir(), 'policy-'));
+    try {
+      const functions = Array.from({ length: 22 }, (_, i) =>
+        `/** marker */\nexport function item${i}() { ${i === 0 ? 'item3();' : ''} }`);
+      writeFileSync(join(root, 'sample.ts'), [...functions, 'export function verifyCredentials() {}'].join('\n'));
+      await indexWorkspace(store, root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  afterEach(() => vi.unstubAllEnvs());
+  afterAll(() => db.close());
+
+  it('keeps store defaults when no valid policy is configured', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined);
+    expect(store.searchSymbols('marker')).toHaveLength(22);
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'constructor');
+    expect(hybrid.searchSymbols('authentication')[0].qualified_name).toBe('verifyCredentials');
+  });
+
+  it.each([
+    ['lexical_tight', 5],
+    ['hybrid_balanced', 10],
+    ['graph_deep', 20],
+  ] as const)('caps store and map results for %s', (name, cap) => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', name);
+    expect(store.searchSymbols('marker')).toHaveLength(cap);
+    expect(repoMap(store, { query: 'marker', limit: 50 }).content.split('\n')).toHaveLength(cap);
+    expect(store.searchSymbols('marker', 2)).toHaveLength(2);
+  });
+
+  it('overrides legacy hybrid and graph settings for lexical lookup', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'lexical_tight');
+    vi.stubEnv('CONTEXTPLANE_GRAPH_SEARCH', '1');
+    expect(hybrid.searchSymbols('authentication')).toEqual([]);
+    expect(hybrid.searchSymbols('marker')[1].qualified_name).toBe('item1');
+  });
+
+  it('enables concept matches on a lexical store and respects explicit policies', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'hybrid_balanced');
+    expect(store.searchSymbols('authentication')[0].qualified_name).toBe('verifyCredentials');
+    expect(repoMap(store, { query: 'authentication' }).content).toContain('verifyCredentials');
+    expect(repoMap(store, { query: 'authentication', policy: RETRIEVAL_POLICIES.lexical_tight }).files_count).toBe(0);
+  });
+
+  it('boosts the connected symbol in full-text and substring results without semantic expansion', () => {
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'graph_deep');
+    vi.stubEnv('CONTEXTPLANE_GRAPH_SEARCH', '0');
+    expect(hybrid.searchSymbols('authentication')).toEqual([]);
+    for (const query of ['marker', 'tem']) {
+      expect(hybrid.searchSymbols(query).slice(0, 2).map(h => h.qualified_name)).toEqual(['item0', 'item3']);
+      expect(repoMap(store, { query }).content.split('\n')[1]).toContain('item3');
+    }
   });
 });

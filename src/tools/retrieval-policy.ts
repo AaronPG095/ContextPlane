@@ -33,14 +33,18 @@ export const RETRIEVAL_POLICIES: Record<RetrievalPolicyName, RetrievalPolicy> = 
   },
 };
 
+/** Live searches without a task keep their existing settings unless explicitly configured. */
+export function selectRetrievalPolicy(): RetrievalPolicy | undefined;
+export function selectRetrievalPolicy(taskType: RetrievalTaskType, budgetChars: number): RetrievalPolicy;
 export function selectRetrievalPolicy(
-  taskType: RetrievalTaskType,
-  budgetChars: number,
-): RetrievalPolicy {
+  taskType?: RetrievalTaskType,
+  budgetChars?: number,
+): RetrievalPolicy | undefined {
   const override = process.env.CONTEXTPLANE_RETRIEVAL_POLICY as RetrievalPolicyName | undefined;
-  if (override && override in RETRIEVAL_POLICIES) {
+  if (override && Object.hasOwn(RETRIEVAL_POLICIES, override)) {
     return RETRIEVAL_POLICIES[override];
   }
+  if (taskType === undefined || budgetChars === undefined) return undefined;
   if (budgetChars <= 3000 || taskType === 'lookup') {
     return RETRIEVAL_POLICIES.lexical_tight;
   }
