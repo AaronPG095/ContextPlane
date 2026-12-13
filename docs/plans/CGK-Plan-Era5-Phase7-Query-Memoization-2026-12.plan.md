@@ -18,11 +18,11 @@ Implement a Salsa-inspired dependency-tracked query memoization cache (`src/stor
 
 ## Acceptance criteria
 
-- [ ] `QueryMemoCache` in `src/store/query-memo.ts` memoizes `getImpact` / `assembleEvidenceSet` results keyed by `SymbolStore.getGeneration()` and target parameters.
+- [x] `QueryMemoCache` in `src/store/query-memo.ts` memoizes `getImpact` / `assembleEvidenceSet` results keyed by `SymbolStore.getGeneration()` and target parameters. verified(inspect): Generation-scoped FIFO caches wired into getImpact and assembleEvidenceSet
 - [ ] `test/query-memo.test.ts` verifies cache hit on repeat queries and automatic invalidation on generation bump.
 - [ ] `package.json` & `package-lock.json` bumped to `4.7.0`, `docs/ROADMAP.md` Phase 7 checked off, and `npm run typecheck; npx vitest run test/query-memo.test.ts test/nav-tools.test.ts` pass.
 
 ## Steps
 
-- [ ] Implement `src/store/query-memo.ts` and wire into `assembleEvidenceSet`.
+- [x] Implement `src/store/query-memo.ts` and wire into `assembleEvidenceSet`. verified(inspect): Generation-scoped FIFO caches wired into getImpact and assembleEvidenceSet
 - [ ] Add `test/query-memo.test.ts`, bump to `4.7.0`, check off Phase 7 in `docs/ROADMAP.md`, and verify.

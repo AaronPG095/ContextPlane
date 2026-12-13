@@ -8,6 +8,7 @@ import { withTransaction } from './db.js';
 import { writeScipSnapshot, type ScipSnapshot } from './scip-snapshot.js';
 import { hybridSearch } from './semantic.js';
 import { federatedImpact } from './federation.js';
+import { QueryMemoCache } from './query-memo.js';
 import { historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
 
 const STATIC_BINDING_INDEX_VERSION = 4;
@@ -164,6 +165,8 @@ export function normalizeRelPath(p: string): string {
  * Persists and queries AST-extracted files, symbols, and references in SQLite.
  */
 export class SymbolStore {
+  private static readonly impacts = new QueryMemoCache<SymbolImpact | undefined>();
+
   constructor(private readonly db: DatabaseSync, private readonly hybrid = false) {}
 
   historyDelta(root: string) { return historyDelta(this.db, root); }
@@ -583,6 +586,12 @@ export class SymbolStore {
   }
 
   getImpact(declarationFile: string, symbol: string, rootDir?: string): SymbolImpact | undefined {
+    const key = JSON.stringify([rootDir, normalizeRelPath(declarationFile), symbol]);
+    return SymbolStore.impacts.getOrCompute(this, key,
+      () => this.queryImpact(declarationFile, symbol, rootDir), rootDir);
+  }
+
+  private queryImpact(declarationFile: string, symbol: string, rootDir?: string): SymbolImpact | undefined {
     return this.readSnapshot(() => {
       const candidates = this.db.prepare(`
         SELECT s.id, s.qualified_name FROM symbols s JOIN files f ON f.id = s.file_id

@@ -127,7 +127,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 6 (`v4.6`):** **MCP Proxy Verb-Dispatch (`contextplane proxy --collapse`):** Collapse multi-tool upstream MCP servers into domain routers + on-demand schema help.
 
 ### Milestone 3 — Demand-Driven Query Engine & Swarm Context Fabric (`v4.7`–`v5.0`)
-- [ ] **Phase 7 (`v4.7`):** **Demand-Driven Query Memoization:** Dependency-tracked invalidation for `repo_map`, `impact`, and `evidence`.
+- [x] **Phase 7 (`v4.7`):** **Demand-Driven Query Memoization:** Dependency-tracked invalidation for `repo_map`, `impact`, and `evidence`.
 - [ ] **Phase 8 (`v4.8`):** **Cross-Agent Shared Working-Set Bus:** Share `SessionDedupCache` handles and symbol edit leases across swarm agents on the HTTP/IPC daemon.
 - [ ] **Phase 9 (`v5.0`):** **Unified `v5.0` Eval Gate & npm Release:** Combined navigation, recall, context-rot, and proxy-compression CI gate + `contextplane@5.0.0` npm publish.
 
