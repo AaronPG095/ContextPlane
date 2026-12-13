@@ -28,8 +28,14 @@ function evaluateSplit(store, tasks) {
   return { total: tasks.length, passed, details };
 }
 
-async function main() {
-  const tempDir = mkdtempSync(join(tmpdir(), 'cgk-search-eval-'));
+async function runMode(mode, envOverrides) {
+  const prev = {};
+  for (const [k, v] of Object.entries(envOverrides)) {
+    prev[k] = process.env[k];
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  const tempDir = mkdtempSync(join(tmpdir(), `cgk-search-${mode}-`));
   const dbPath = join(tempDir, 'eval.db');
   const db = openDatabase(dbPath);
   const store = new SymbolStore(db);
@@ -37,15 +43,26 @@ async function main() {
     await indexWorkspace(store, process.cwd());
     const tuning = evaluateSplit(store, fixtures.tuning);
     const heldOut = evaluateSplit(store, fixtures.heldOut);
-    console.log(JSON.stringify({ version: fixtures.version, mode: 'lexical', tuning, heldOut }, null, 2));
+    return { mode, tuning, heldOut };
   } finally {
     db.close();
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
     try {
       rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     } catch {
       // ignore Windows cleanup
     }
   }
+}
+
+async function main() {
+  const lexical = await runMode('lexical', { CONTEXTPLANE_SEMANTIC: undefined, CONTEXTPLANE_GRAPH_SEARCH: undefined });
+  const hybrid = await runMode('hybrid', { CONTEXTPLANE_SEMANTIC: '1', CONTEXTPLANE_GRAPH_SEARCH: undefined });
+  const graph = await runMode('graph_assisted', { CONTEXTPLANE_SEMANTIC: undefined, CONTEXTPLANE_GRAPH_SEARCH: '1' });
+  console.log(JSON.stringify({ version: fixtures.version, results: [lexical, hybrid, graph] }, null, 2));
 }
 
 await main();

@@ -689,7 +689,7 @@ export class SymbolStore {
 
     if (this.hybrid) {
       const hits = hybridSearch(this.db, trimmed, max, scope, scopeParams);
-      if (hits.length > 0) return hits;
+      if (hits.length > 0) return this.applyGraphBoost(hits);
     }
 
     if (ftsQuery) {
@@ -708,7 +708,7 @@ export class SymbolStore {
              LIMIT ?`,
           )
           .all(`${ftsQuery} OR docstring : (${docstringQuery})`, ...scopeParams, max) as unknown as SymbolSearchHit[];
-        if (rows.length > 0) return rows;
+        if (rows.length > 0) return this.applyGraphBoost(rows);
       } catch {
         // Fall back to LIKE below.
       }
@@ -755,5 +755,26 @@ export class SymbolStore {
          LIMIT ?`,
       )
       .all(norm, ...(offsets ?? []), startLine, endLine, Math.max(1, limit)) as unknown as SymbolSearchHit[];
+  }
+
+  private applyGraphBoost(hits: SymbolSearchHit[]): SymbolSearchHit[] {
+    if (process.env.CONTEXTPLANE_GRAPH_SEARCH !== '1' || hits.length <= 2) return hits;
+    const anchor = hits[0].qualified_name;
+    const connected = new Set<string>();
+    try {
+      const rows = this.db.prepare(
+        `SELECT DISTINCT c.caller_qualified_name AS name FROM symbol_calls c WHERE c.callee_qualified_name = ?
+         UNION
+         SELECT DISTINCT c.callee_qualified_name AS name FROM symbol_calls c WHERE c.caller_qualified_name = ?`,
+      ).all(anchor, anchor) as Array<{ name: string }>;
+      for (const r of rows) connected.add(r.name);
+    } catch {
+      return hits;
+    }
+    if (connected.size === 0) return hits;
+    const rest = hits.slice(1);
+    const boosted = rest.filter((h) => connected.has(h.qualified_name));
+    const other = rest.filter((h) => !connected.has(h.qualified_name));
+    return [hits[0], ...boosted, ...other];
   }
 }

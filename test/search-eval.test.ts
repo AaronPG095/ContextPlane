@@ -50,6 +50,20 @@ describe('Era 4 search evaluation fixtures (v3.4)', () => {
           for (const file of task.requiredEvidence) expect(files.has(file)).toBe(true);
         }
       }
+
+      process.env.CONTEXTPLANE_GRAPH_SEARCH = '1';
+      try {
+        for (const task of fixtures.heldOut) {
+          const hits = store.searchSymbols(task.query, 10);
+          if (task.negative) expect(hits).toHaveLength(0);
+          else {
+            const names = new Set(hits.map((h) => h.qualified_name));
+            for (const decl of task.expectedDeclarations) expect(names.has(decl)).toBe(true);
+          }
+        }
+      } finally {
+        delete process.env.CONTEXTPLANE_GRAPH_SEARCH;
+      }
     } finally {
       db.close();
       try {
