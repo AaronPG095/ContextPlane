@@ -103,7 +103,7 @@ The Era 4 blueprint contains ten phases in total. Only phases 1–3 are active u
 - [x] **Phase 4 (`v3.4`):** Add versioned search tasks with expected declarations, required evidence and deliberate negative cases; separate tuning and held-out fixtures.
 - [x] **Phase 5 (`v3.5`):** Compare lexical, current hybrid and optional graph-assisted search on held-out tasks.
 - [x] **Phase 6 (`v3.6`):** Evaluate gaps in the existing SCIP import (`index --scip`) against fixtures; extend it only if a measured unresolved-reference gap remains.
-- [ ] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.
+- [x] **Phase 7 (`v3.7`):** Assemble a bounded evidence set from selected declarations, callers and tests.
 
 ### Milestone 3 — Session delivery (`v3.8`–`v4.0`)
 - [ ] **Phase 8 (`v3.8`):** Offer opt-in session deduplication using content hashes and recoverable handles.
