@@ -141,7 +141,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 3 (`v5.3`):** **Evidence continuity:** Agent-scoped delivery receipts, revision-aware handles, and explicit recovery.
 
 ### Milestone 2 — Reliability & Parity (`v5.4`–`v5.6`)
-- [ ] **Phase 4 (`v5.4`):** **Agent task evaluation harness:** Realistic lookup, debugging, impact-analysis, and edit tasks with token cost & recovery metrics.
+- [x] **Phase 4 (`v5.4`):** **Agent task evaluation harness:** Realistic lookup, debugging, impact-analysis, and edit tasks with token cost & recovery metrics.
 - [ ] **Phase 5 (`v5.5`):** **Cross-client conformance:** Shared CLI, stdio, and HTTP scenarios, plus supported-client smoke tests.
 - [ ] **Phase 6 (`v5.6`):** **Core modularization:** Separate retrieval, indexing, rendering, and transport responsibilities.
 
