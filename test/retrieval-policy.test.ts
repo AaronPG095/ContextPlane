@@ -7,7 +7,9 @@ import { openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
 import { repoMap } from '../src/tools/repo-map.js';
 import { RETRIEVAL_POLICIES, selectRetrievalPolicy } from '../src/tools/retrieval-policy.js';
-import { recordPolicyOutcome, selectAdaptivePolicy } from '../src/retrieval/policy.js';
+import {
+  getPolicyObservability, promotePolicyIfEligible, recordPolicyOutcome, rollbackPolicy, selectAdaptivePolicy,
+} from '../src/retrieval/policy.js';
 
 describe('Adaptive retrieval in shadow mode', () => {
   const query = { taskType: 'impact', budgetChars: 10000 } as const;
@@ -48,6 +50,65 @@ describe('Adaptive retrieval in shadow mode', () => {
       { policyName: 'lexical_tight', success: true, tokens: 100 },
       { policyName: 'graph_deep', success: true, tokens: 100 },
     ]).shadow.name).toBe('graph_deep');
+  });
+});
+
+describe('Local policy promotion', () => {
+  const query = { taskType: 'impact', budgetChars: 10000 } as const;
+  const name = 'hybrid_balanced';
+  const evidence = Array.from({ length: 10 }, (_, i) => ({
+    policyName: 'hybrid_balanced' as const, success: i < 8, tokens: 2000,
+  }));
+  beforeAll(() => vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined));
+  afterEach(() => {
+    rollbackPolicy('cleanup');
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
+  it('requires sufficient recent, valid, affordable evidence', () => {
+    expect(promotePolicyIfEligible(name, evidence.slice(1))).toBe(false);
+    expect(promotePolicyIfEligible(name, evidence, { minSamples: 1 })).toBe(false);
+    expect(promotePolicyIfEligible(name, evidence, { minSuccessRate: 0.81 })).toBe(false);
+    expect(promotePolicyIfEligible(name, evidence, { maxMeanTokens: 1999 })).toBe(false);
+    const invalid = { ...evidence[0], tokens: -1 };
+    expect(promotePolicyIfEligible(name, [...evidence, ...Array(100).fill(invalid)])).toBe(false);
+    expect(promotePolicyIfEligible(name, evidence)).toBe(true);
+    expect(selectAdaptivePolicy(query).active.name).toBe(name);
+    expect(selectAdaptivePolicy({ ...query, budgetChars: 2500 }).active.name).toBe('lexical_tight');
+    expect(selectAdaptivePolicy({ ...query, taskType: 'lookup' }).active.name).toBe('lexical_tight');
+    vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', 'graph_deep');
+    expect(selectAdaptivePolicy(query).active.name).toBe('graph_deep');
+  });
+
+  it('isolates snapshots and records a manual rollback once', () => {
+    const before = getPolicyObservability();
+    expect(promotePolicyIfEligible(name, evidence)).toBe(true);
+    const snapshot = getPolicyObservability();
+    snapshot.thresholds!.minSamples = 99;
+    expect(getPolicyObservability().thresholds?.minSamples).toBe(10);
+    expect(rollbackPolicy('operator')).toBe(true);
+    expect(rollbackPolicy('duplicate')).toBe(false);
+    expect(snapshot.promotedPolicy).toBe(name);
+    expect(getPolicyObservability()).toMatchObject({
+      promotedPolicy: null, promotions: before.promotions + 1,
+      rollbacks: before.rollbacks + 1, lastRollbackReason: 'operator',
+    });
+    expect(selectAdaptivePolicy(query).active.name).toBe('graph_deep');
+  });
+
+  it.each([[false, 100], [true, 4000]] as const)('rolls back on regression (%s, %i)', (success, tokens) => {
+    expect(promotePolicyIfEligible(name, evidence, { minSamples: 2 })).toBe(true);
+    recordPolicyOutcome(name, true, 100);
+    recordPolicyOutcome('graph_deep', false, 5000);
+    recordPolicyOutcome(name, false, -1);
+    expect(promotePolicyIfEligible(name, evidence)).toBe(false);
+    expect(getPolicyObservability().liveSamples).toBe(1);
+    recordPolicyOutcome(name, success, tokens);
+    expect(getPolicyObservability()).toMatchObject({
+      promotedPolicy: null, lastRollbackReason: 'policy regression',
+    });
+    expect(selectAdaptivePolicy(query).active.name).toBe('graph_deep');
   });
 });
 
