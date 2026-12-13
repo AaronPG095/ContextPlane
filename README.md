@@ -14,7 +14,7 @@ A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **O
 | :--- | :--- | :--- |
 | `run_compact` | Execute command, strip ANSI/noise, index raw output in SQLite FTS5, return compact summary (or delta on repeat runs, optionally with inline `query` matches) + `artifact_id` | `command`, `cwd?`, `timeout_ms?`, `delta?`, `query?` |
 | `fetch_chunk` | Retrieve exact output from an artifact by FTS5 query, inclusive line range, or the first 50 lines | `artifact_id`, `query?`, `line_range?`, `context_lines?`, `max_lines?`, `cursor?` |
-| `repo_map` | Compact overview of indexed files and exported symbols ranked with Personalized PageRank, or FTS5 symbol search via `query` | `path?`, `depth?`, `limit?`, `query?`, `root?`, `focus_files?` |
+| `repo_map` | Compact overview of indexed files and exported symbols ranked with Personalized PageRank, or FTS5 symbol search via `query` | `path?`, `depth?`, `limit?`, `query?`, `root?`, `focus_files?`, `dedup?` |
 | `symbol_outline` | Symbols, signatures, and line ranges in source order. Defaults to 80 symbols and supports case-insensitive substring filtering. | `file`, `root?`, `limit?`, `query?` |
 | `read_symbol` | Source lines and SHA-256 hashes for one or more symbols, optionally with 1-hop callee signatures | `file`, `symbol?`, `symbols?`, `include_deps?`, `cursor?`, `root?` |
 | `edit_symbol` | Atomically replace one AST declaration and refresh its file in the index | `file`, `symbol`, `expected_hash`, `replacement`, `root?` |
@@ -36,6 +36,8 @@ contextplane --root <workspace> edit-symbols edits.json --verify "npm test"
 ```
 
 The verification command runs from the workspace root with a 120-second default timeout. A nonzero exit or timeout triggers a rollback attempt for files changed by ContextPlane; other command side effects are outside that rollback.
+
+With `CONTEXTPLANE_SESSION_DEDUP=1`, sessions sharing a workspace on one daemon receive a handle for repeated maps. Pass `dedup=false` to retrieve the full map.
 
 Pass repo-relative paths in `focus_files` to rank a map around the files relevant to your task. When omitted, ranking starts from indexed Git working-tree changes. If none are indexed, it looks at the last 20 commits. If no seeds match indexed files, every indexed file is an equal starting point.
 

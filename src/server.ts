@@ -141,7 +141,6 @@ function registerSession({
     name: 'contextplane',
     version: readPackageVersion(),
   });
-  let dedupCache: SessionDedupCache | undefined;
   const safeRecord = (telemetry: TelemetryStore, input: RecordToolEventInput): void =>
     recordToolEvent(telemetry, sessionId, input);
 
@@ -245,16 +244,17 @@ function registerSession({
         query: z.string().optional(),
         root: z.string().optional(),
         focus_files: z.array(z.string()).optional(),
+        dedup: z.boolean().optional().describe('Set false to return the full map even if already shared.'),
       }),
     },
-    ({ path, depth, limit, query, root, focus_files }, extra) => track(async () => {
+    ({ path, depth, limit, query, root, focus_files, dedup }, extra) => track(async () => {
       const started = Date.now();
       const ws = getWorkspace(root);
       await reportProgress(extra, 1, 'Preparing repository index');
       await ws.index.ensureIndexed();
       const res = repoMap(ws.symbolStore, { path, depth, limit, query, focus_files, rootDir: ws.rootDir });
       const delivered = SessionDedupCache.isEnabled()
-        ? (dedupCache ??= new SessionDedupCache()).deliver(res.content).content
+        ? ws.workingSetBus.dedupCache.deliver(res.content, dedup === false).content
         : res.content;
       safeRecord(ws.telemetryStore, {
         tool: 'repo_map',

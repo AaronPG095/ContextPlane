@@ -26,7 +26,7 @@ export class SessionDedupCache {
       return {
         deduplicated: true,
         handle,
-        content: `[${handle} — unchanged from earlier in session; pass handle or re-read with dedup=false to expand]`,
+        content: `[${handle} — unchanged in workspace, re-read with dedup=false to expand]`,
       };
     }
     if (this.store.size >= this.maxEntries && !this.store.has(handle)) {
