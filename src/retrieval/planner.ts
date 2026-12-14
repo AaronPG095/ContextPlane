@@ -7,12 +7,12 @@ export interface RetrievalCandidate {
 }
 
 /** Greedily pack whole candidates. Equal scores preserve the caller's ranking. */
-export function planRetrieval(
-  candidates: readonly RetrievalCandidate[],
+export function planRetrieval<T extends RetrievalCandidate>(
+  candidates: readonly T[],
   tokenBudget: number,
   outcomes: readonly PolicyOutcome[] = [],
 ) {
-  const selected: (RetrievalCandidate & { score: number })[] = [];
+  const selected: (T & { score: number })[] = [];
   let totalTokens = 0;
   if (!Number.isSafeInteger(tokenBudget) || tokenBudget <= 0) return { selected, totalTokens };
 
