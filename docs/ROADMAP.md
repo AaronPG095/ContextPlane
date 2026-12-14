@@ -150,6 +150,26 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 8 (`v5.8`):** **Adaptive retrieval routing:** Shadow-mode policy selection informed by local task outcomes. [Plan](plans/CGK-Plan-Era6-Phase8-Adaptive-Retrieval-Routing-2026-12.plan.md)
 - [x] **Phase 9 (`v6.0`):** **Autonomous context optimization:** Bounded policy promotion, local observability, rollback, and stable public contracts. [Plan](plans/CGK-Plan-Era6-Phase9-Autonomous-Context-Optimization-2026-12.plan.md). npm publication of `contextplane@6.0.0` pending.
 
+## Era 7 (`v6.1` → `v7.0`)
+
+### Milestone 1 (`v6.1`–`v6.3`)
+- [ ] **Phase 1 (`v6.1`)**
+- [ ] **Phase 2 (`v6.2`)**
+- [ ] **Phase 3 (`v6.3`)**
+
+### Milestone 2 (`v6.4`–`v6.6`)
+- [ ] **Phase 4 (`v6.4`)**
+- [ ] **Phase 5 (`v6.5`)**
+- [ ] **Phase 6 (`v6.6`)**
+
+### Milestone 3 (`v6.7`–`v6.9`)
+- [ ] **Phase 7 (`v6.7`)**
+- [ ] **Phase 8 (`v6.8`)**
+- [ ] **Phase 9 (`v6.9`)**
+
+### Milestone 4 (`v7.0`)
+- [ ] **Phase 10 (`v7.0`)**
+
 ## Workflow & Prompt-Cache Principles
 
 - **Deterministic Outputs:** Keep `AGENTS.md`, tool schemas (under `900` `o200k_base` tokens), and `repo_map` output strictly deterministic (no volatile timestamps) to maximize LLM prompt-cache hit rates.
