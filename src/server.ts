@@ -29,6 +29,7 @@ import { createWorkspaceSessions, type WorkspaceOptions, type WorkspaceSession }
 
 export interface GatekeeperServerOptions extends WorkspaceOptions {
   sessionId?: string;
+  toolProfile?: 'full' | 'compact' | 'minimal';
 }
 
 export interface GatekeeperServerInstance {
@@ -108,10 +109,11 @@ export function createGatekeeperServer(
 ): GatekeeperServerInstance {
   const { defaultWorkspace, openSession, close } = createWorkspaceSessions(options);
 
+  const { toolProfile = 'full' } = options;
   const createSession = (readOnly = false, primary = false): McpServer => {
     const { workspace, attach, release } = openSession();
     const id = primary ? options.sessionId?.trim() || newSessionId() : randomUUID();
-    const session = registerSession(workspace, readOnly, id);
+    const session = registerSession(workspace, readOnly, id, toolProfile);
     const closeSession = attach(session.close.bind(session));
     session.close = primary ? close : closeSession;
     session.server.onclose = () => {
@@ -137,7 +139,9 @@ const mcpInput = <T extends z.ZodRawShape>(shape: T) => z.object(shape).meta({ $
 
 function registerSession({
   listArtifactIds, readArtifact, rememberArtifact, getWorkspace, getArtifactWorkspace, track,
-}: WorkspaceSession, readOnly: boolean, sessionId: string): McpServer {
+}: WorkspaceSession, readOnly: boolean, sessionId: string, profile: GatekeeperServerOptions['toolProfile']): McpServer {
+  const minimal = profile === 'minimal';
+  const canEdit = !readOnly && profile === 'full';
   const server = new McpServer({
     name: 'contextplane',
     version: readPackageVersion(),
@@ -165,7 +169,7 @@ function registerSession({
     },
   );
 
-  const commandTool = server.registerTool(
+  if (!readOnly && !minimal) server.registerTool(
     'run_compact',
     {
       description: 'Run command, summarize output, return artifact_id.',
@@ -201,9 +205,8 @@ function registerSession({
       };
     }),
   );
-  if (readOnly) commandTool.remove();
 
-  server.registerTool(
+  if (!minimal) server.registerTool(
     'fetch_chunk',
     {
       description: 'Fetch artifact lines by query or range.',
@@ -233,22 +236,23 @@ function registerSession({
     },
   );
 
+  const mapInput = mcpInput({
+    path: z.string().optional(),
+    depth: toolInteger(0).optional(),
+    limit: toolInteger(1).optional(),
+    query: z.string().optional(),
+    root: z.string().optional(),
+    focus_files: z.array(z.string()).optional(),
+    dedup: z.boolean().optional().describe('Set false to return the full map even if already shared.'),
+  });
   server.registerTool(
     'repo_map',
     {
       description: 'Rank or search files and symbols.',
       annotations: readOnlyAnnotations,
-      inputSchema: mcpInput({
-        path: z.string().optional(),
-        depth: toolInteger(0).optional(),
-        limit: toolInteger(1).optional(),
-        query: z.string().optional(),
-        root: z.string().optional(),
-        focus_files: z.array(z.string()).optional(),
-        dedup: z.boolean().optional().describe('Set false to return the full map even if already shared.'),
-      }),
+      inputSchema: profile === 'full' ? mapInput : mcpInput(mapInput.omit({ focus_files: true }).shape),
     },
-    ({ path, depth, limit, query, root, focus_files, dedup }, extra) => track(async () => {
+    ({ path, depth, limit, query, root, focus_files, dedup }: z.infer<typeof mapInput>, extra) => track(async () => {
       const started = Date.now();
       const ws = getWorkspace(root);
       await reportProgress(extra, 1, 'Preparing repository index');
@@ -297,21 +301,24 @@ function registerSession({
     }),
   );
 
+  const readInput = mcpInput({
+    file: z.string(),
+    symbol: z.string().optional(),
+    symbols: z.array(z.string()).min(1).optional(),
+    include_deps: z.boolean().optional(),
+    cursor: z.string().optional(),
+    root: z.string().optional(),
+  });
   server.registerTool(
     'read_symbol',
     {
       description: 'Read symbol bodies and hashes.',
       annotations: readOnlyAnnotations,
-      inputSchema: mcpInput({
-        file: z.string(),
-        symbol: z.string().optional(),
-        symbols: z.array(z.string()).min(1).optional(),
-        include_deps: z.boolean().optional(),
-        cursor: z.string().optional(),
-        root: z.string().optional(),
-      }),
+      inputSchema: minimal
+        ? mcpInput(readInput.omit({ symbols: true, include_deps: true }).required({ symbol: true }).shape)
+        : readInput,
     },
-    ({ file, symbol, symbols, include_deps, cursor, root }) => track(async () => {
+    ({ file, symbol, symbols, include_deps, cursor, root }: z.infer<typeof readInput>) => track(async () => {
       const started = Date.now();
       const targets = symbols?.length ? symbols : symbol ? [symbol] : [];
       if (targets.length === 0) {
@@ -335,12 +342,12 @@ function registerSession({
         durationMs: Date.now() - started,
       });
       return {
-        content: [{ type: 'text', text }],
+        content: [{ type: 'text' as const, text }],
       };
     }),
   );
 
-  if (!readOnly) server.registerTool(
+  if (canEdit) server.registerTool(
     'edit_symbol',
     {
       description: 'Replace an AST declaration using its read_symbol hash.',
@@ -377,7 +384,7 @@ function registerSession({
     }),
   );
 
-  if (!readOnly) server.registerTool(
+  if (canEdit) server.registerTool(
     'edit_symbols',
     {
       description: 'Replace AST declarations using read_symbol hashes; optionally verify and roll back on failure.',
@@ -419,7 +426,7 @@ function registerSession({
     }),
   );
 
-  server.registerTool(
+  if (!minimal) server.registerTool(
     'find_references',
     {
       description: 'Find call and type references, optionally scoped by declaration file.',
