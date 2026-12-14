@@ -1,3 +1,4 @@
+export * from './engine/context-engine.js';
 export {
   openDatabase,
   getCacheDir,

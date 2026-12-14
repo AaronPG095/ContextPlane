@@ -8,4 +8,6 @@ test('task evaluation charges for recovery and covers all four categories', () =
   // Each summary costs 75 tokens. Only the edit needs the 38-token source.
   expect(report.results.map((r: { tokenCost: number }) => r.tokenCost)).toEqual([75, 75, 75, 113]);
   expect(report.calibration.exactTokens).toBe(338);
+  expect(report.unifiedPassed).toBe(true);
+  expect(report.unified.map((r: { baselineTokens: number }) => r.baselineTokens)).toEqual([75, 75, 75, 113]);
 });

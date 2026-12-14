@@ -1,0 +1,117 @@
+import { randomUUID } from 'node:crypto';
+import { assembleTaskPacket, type TaskCandidate, type TaskType } from '../budget/allocator.js';
+import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/handoff.js';
+import { deliverWithDeltaFallback } from '../evidence/delta.js';
+import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
+import { DirtyJournal } from '../index/dirty-journal.js';
+import { normalizeRelPath } from '../store/symbols.js';
+import { WorkingSetBus } from '../store/working-set-bus.js';
+
+export { applyEvidenceDelta } from '../evidence/delta.js';
+export type ContextCandidate = TaskCandidate & Evidence;
+export interface ContextBenchmark {
+  category: TaskType;
+  success: boolean;
+  tokenCost: number;
+  baselineTokens: number;
+}
+
+const tasks: TaskType[] = ['lookup', 'debugging', 'impact-analysis', 'edit'];
+
+/** Require complete task coverage and no task-level cost or correctness regression. */
+export function passesContextBenchmark(results: readonly ContextBenchmark[]): boolean {
+  return tasks.every(task => results.some(r => r.category === task))
+    && results.every(r => r.success === true && Number.isSafeInteger(r.tokenCost)
+      && r.tokenCost > 0 && Number.isSafeInteger(r.baselineTokens) && r.tokenCost <= r.baselineTokens);
+}
+
+interface Snapshot {
+  receipt: EvidenceReceipt;
+  text: string;
+}
+
+/** One workspace per engine. Agent IDs identify independent delivery sessions. */
+export class UnifiedContextEngine {
+  readonly bus = new WorkingSetBus();
+  private readonly journal = new DirtyJournal();
+  private readonly sessions = new Map<string, { id: string; latest: Map<string, Snapshot> }>();
+  private readonly offers = new WeakMap<Handoff, Snapshot[]>();
+
+  private constructor() {}
+
+  static create({ enabled, benchmark = [] }: {
+    enabled?: boolean;
+    benchmark?: readonly ContextBenchmark[];
+  } = {}): UnifiedContextEngine | undefined {
+    return (enabled ?? passesContextBenchmark(benchmark)) ? new UnifiedContextEngine() : undefined;
+  }
+
+  recordDependency(file: string, dependency: string): void {
+    this.journal.recordDependency(normalizeRelPath(file), normalizeRelPath(dependency));
+  }
+
+  invalidate(file: string): string[] {
+    this.journal.invalidateWithDependents(normalizeRelPath(file));
+    const dirty = new Set(this.journal.getDirtyFiles());
+    for (const { latest } of this.sessions.values()) {
+      for (const [key, snapshot] of latest) {
+        if (dirty.has(snapshot.receipt.source)) latest.delete(key);
+      }
+    }
+    return [...dirty];
+  }
+
+  /** Budget reconstructed context. Supply fresh source text after invalidation. */
+  assemble(agent: string, task: TaskType, candidates: readonly ContextCandidate[], budget: number) {
+    const packet = assembleTaskPacket(task, candidates, budget);
+    // Validate the entire packet before recording any delivery receipts.
+    const ids = new Set<string>();
+    for (const candidate of packet.selected) {
+      canonicalize(candidate);
+      if (ids.has(candidate.id)) throw new Error('Duplicate context ID');
+      ids.add(candidate.id);
+    }
+    const session = this.sessions.get(agent) ?? { id: randomUUID(), latest: new Map<string, Snapshot>() };
+    this.sessions.set(agent, session);
+    const selected = packet.selected.map(candidate => {
+      const { id, tokens, text } = candidate;
+      const previous = session.latest.get(id);
+      const delivery = deliverWithDeltaFallback(session.id, candidate, previous ? [previous.receipt] : []);
+      session.latest.set(id, { receipt: delivery.receipt, text });
+      this.journal.clearDirty(delivery.receipt.source);
+      return { id, tokens, delivery };
+    });
+    return { selected, totalTokens: packet.totalTokens };
+  }
+
+  prepareHandoff(from: string, to: string, ids: readonly string[], ttlMs: number): Handoff {
+    const snapshots = ids.map(id => {
+      const snapshot = this.sessions.get(from)?.latest.get(id);
+      if (!snapshot) throw new Error('Missing or invalidated evidence');
+      return snapshot;
+    });
+    const targets = snapshots.map(({ receipt, text }, i) => ({
+      symbolKey: ids[i], payload: text, revision: receipt.revision,
+    }));
+    const offer = prepareHandoff(from, to, targets, this.bus, ttlMs);
+    this.offers.set(offer, snapshots);
+    return offer;
+  }
+
+  acceptHandoff(to: string, offer: Handoff) {
+    const snapshots = this.offers.get(offer);
+    const latest = this.sessions.get(offer.fromAgent)?.latest;
+    if (!snapshots || snapshots.some((s, i) => latest?.get(offer.targets[i].symbolKey) !== s)) {
+      throw new Error('Invalid or stale handoff');
+    }
+    const deliveries = acceptHandoff(to, offer, this.bus);
+    this.offers.delete(offer);
+    return deliveries;
+  }
+
+  resetSession(agent: string): void {
+    const session = this.sessions.get(agent);
+    if (session) clearSessionManifest(session.id);
+    this.sessions.delete(agent);
+  }
+}

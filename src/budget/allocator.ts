@@ -16,9 +16,9 @@ const priority: Record<TaskType, TaskCandidate['kind'][]> = {
 };
 
 /** Budget the selected texts as separate items. Preserve caller order within each kind. */
-export function assembleTaskPacket(
+export function assembleTaskPacket<T extends TaskCandidate>(
   taskType: TaskType,
-  candidates: readonly TaskCandidate[],
+  candidates: readonly T[],
   tokenBudget: number,
 ) {
   if (!Number.isSafeInteger(tokenBudget) || tokenBudget <= 0) return { selected: [], totalTokens: 0 };
