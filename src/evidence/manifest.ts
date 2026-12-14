@@ -14,7 +14,7 @@ export type EvidenceReceipt = Readonly<Evidence & { id: string }>;
 // Only receipts are session-local. The same evidence ID survives process restarts.
 const sessions = new Map<string, Map<string, EvidenceReceipt>>();
 
-function canonicalize({ source, revision, startLine, endLine }: Evidence): Evidence {
+export function canonicalize({ source, revision, startLine, endLine }: Evidence): Evidence {
   if (!Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine)
       || startLine < 1 || endLine < startLine) {
     throw new RangeError('Expected a positive, inclusive line range');

@@ -1,3 +1,4 @@
+import { UnifiedContextEngine, passesContextBenchmark } from '../src/engine/context-engine.ts';
 import { calibrateEstimator, countExactTokens } from '../src/budget/token-counter.ts';
 import { compressSearch } from '../src/compress/rules/search.ts';
 const source = ['export const limit = 10;', 'export const full = n => n > limit;',
@@ -22,6 +23,19 @@ const results = Object.entries(tasks).map(([category, check]) => {
 });
 const successRate = results.filter(r => r.success).length / results.length;
 const recovered = results.filter(r => r.retry && r.success).length;
+const engine = UnifiedContextEngine.create({ enabled: true });
+const candidates = source.map((text, i) => ({
+  id: String(i), source: 'queue.js', revision: 1, startLine: i + 1, endLine: i + 1,
+  policyName: 'lexical_tight', text,
+  kind: ['definition', 'implementation', 'reference', 'reference', 'reference', 'implementation'][i],
+}));
+const unified = results.map(({ category, tokenCost: baselineTokens }) => {
+  const packet = engine.assemble(category, category, candidates, baselineTokens);
+  const evidence = packet.selected.map(item => item.delivery.text).join('\n');
+  engine.resetSession(category);
+  return { category, baselineTokens, tokenCost: packet.totalTokens, success: tasks[category](evidence) };
+});
 console.log(JSON.stringify({
+  unified, unifiedPassed: passesContextBenchmark(unified),
   encoding: 'o200k_base', results, successRate, recovered, calibration: calibrateEstimator(samples),
 }, null, 2));

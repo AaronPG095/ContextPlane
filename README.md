@@ -325,6 +325,14 @@ args = ["--no-warnings", "<path-to-contextplane>/dist/src/cli.js"]
 
 ---
 
+## Unified context engine
+
+Import `UnifiedContextEngine` from `contextplane`. Use `UnifiedContextEngine.create({ enabled: true })` to opt in. For benchmark-based selection, pass `{ benchmark: report.unified }` from `npm run eval:tasks`. The factory returns `undefined` unless all four tasks pass within their baseline token costs. Explicit `enabled: false` always disables the engine. Existing MCP defaults are unchanged.
+
+Use one engine per workspace. Call `assemble(agent, task, candidates, budget)` with stable symbol IDs and fresh source ranges. The budget counts reconstructed text per item, excluding transport metadata. Apply deltas with `applyEvidenceDelta` against the previous text for that agent and ID. Call `resetSession(agent)` after a missed delivery or when disconnecting to release receipts.
+
+Register imports with `recordDependency(file, dependency)` and call `invalidate(file)` on edits. Refresh the returned paths before assembly. Acquire leases on `engine.bus` using candidate IDs before calling `prepareHandoff`. The recipient calls `acceptHandoff` to transfer ownership.
+
 ## Measured Token Savings (`gpt-tokenizer` `o200k_base`)
 
 Run `npm run bench` to reproduce synthetic benchmarks, or inspect real-world usage across your repos with:
