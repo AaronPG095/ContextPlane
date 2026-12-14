@@ -10,6 +10,12 @@ A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **O
 
 ## MCP tools
 
+`createGatekeeperServer({ toolProfile: 'compact' })` selects a catalog for all sessions.
+The default `full` includes all eight tools. `compact` omits both edit tools and
+`repo_map.focus_files`. It still allows command execution. `minimal` keeps only
+`repo_map`, `symbol_outline` and `read_symbol`, with one required `symbol` per read
+and no dependency expansion. Read-only sessions always exclude commands and edits.
+
 | Tool | Purpose | Key Inputs |
 | :--- | :--- | :--- |
 | `run_compact` | Execute command, strip ANSI/noise, index raw output in SQLite FTS5, return compact summary (or delta on repeat runs, optionally with inline `query` matches) + `artifact_id` | `command`, `cwd?`, `timeout_ms?`, `delta?`, `query?` |

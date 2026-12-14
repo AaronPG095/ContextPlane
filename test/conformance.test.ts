@@ -6,9 +6,11 @@ import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { encode } from 'gpt-tokenizer/encoding/o200k_base';
 import { beforeAll, expect, it } from 'vitest';
 import { startHttpServer } from '../src/http/server.js';
+import { createGatekeeperServer } from '../src/server.js';
 import type { SymbolImpact } from '../src/store/symbols.js';
 
 const cli = ['--import', 'tsx', 'src/cli.ts'];
@@ -53,6 +55,48 @@ it('advertises identical tools under 900 o200k_base tokens', async () => {
   ]));
   expect(encode(JSON.stringify(list)).length).toBeLessThan(900);
 });
+
+it('shrinks tools/list progressively and rejects hidden tools in each session', async () => {
+  const navigation = ['repo_map', 'symbol_outline', 'read_symbol'];
+  const compact = ['run_compact', 'fetch_chunk', ...navigation, 'find_references'];
+  const expected = {
+    full: [...compact, 'edit_symbol', 'edit_symbols'],
+    compact,
+    minimal: navigation,
+  };
+  let ceiling = 900;
+  for (const toolProfile of ['full', 'compact', 'minimal'] as const) {
+    const instance = createGatekeeperServer({ rootDir, dbPath: ':memory:', toolProfile });
+    try {
+      for (const readOnly of [false, true]) {
+        const client = new Client({ name: 'profiles', version: '1' });
+        const [left, right] = InMemoryTransport.createLinkedPair();
+        await (readOnly ? instance.createSession(true) : instance.server).connect(right);
+        await client.connect(left);
+        const list = await client.listTools();
+        const names = expected[toolProfile].filter(name =>
+          !readOnly || !['run_compact', 'edit_symbol', 'edit_symbols'].includes(name));
+        expect(list.tools.map(tool => tool.name).sort()).toEqual(names.sort());
+        for (const name of expected.full.filter(name => !names.includes(name))) {
+          const result = await client.callTool({ name, arguments: {} });
+          expect(result.isError).toBe(true);
+          expect(JSON.stringify(result.content)).toContain('Tool ' + name + ' not found');
+        }
+        if (!readOnly) {
+          if (toolProfile === 'full') expect(list).toEqual(await stdio.listTools());
+          const tokens = encode(JSON.stringify(list)).length;
+          console.info(toolProfile, tokens);
+          expect(tokens).toBeLessThan(ceiling);
+          ceiling = tokens;
+        }
+        const read = await client.callTool({ name: 'read_symbol', arguments: { file, symbol } });
+        expect(JSON.stringify(read.content)).toContain('return n * 2;');
+      }
+    } finally {
+      await instance.close();
+    }
+  }
+}, 30_000);
 
 async function compareTool(name: string, args: Record<string, unknown>) {
   const results = await Promise.all([stdio, http].map(client =>
