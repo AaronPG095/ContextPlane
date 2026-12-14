@@ -65,8 +65,14 @@ export function deliverWithDeltaFallback(
 ) {
   const source = normalizeRelPath(candidate.source);
   const live = new Map(getSessionManifest(sessionId).map(r => [r.id, r]));
-  const prior = manifest.findLast(r => r.source === source
-    && r.startLine === candidate.startLine && r.endLine === candidate.endLine);
+  let prior: EvidenceReceipt | undefined;
+  for (let i = manifest.length - 1; i >= 0; i--) {
+    const r = manifest[i];
+    if (r.source === source && r.startLine === candidate.startLine && r.endLine === candidate.endLine) {
+      prior = r;
+      break;
+    }
+  }
   const base = prior && live.get(prior.id);
   const receipt = recordEvidence(sessionId, candidate);
   const text = candidate.text;

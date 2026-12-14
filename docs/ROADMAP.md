@@ -94,6 +94,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 - [x] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
 - [ ] Era7 Phase4 Evidence Receipts and Manifests *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase4-Evidence-Receipts-and-Manifests-2026-12.plan.md`
 - [ ] Era7 Phase5 Delta Delivery and Recovery *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase5-Delta-Delivery-and-Recovery-2026-12.plan.md`
+- [ ] Era7 Phase6 Incremental Indexing *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase6-Incremental-Indexing-2026-12.plan.md`
 
 ---
 
@@ -162,7 +163,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ### Milestone 2 (`v6.4`–`v6.6`)
 - [x] **Phase 4 (`v6.4`) — Evidence Receipts & Manifests.** Track unique evidence per session and detect overlapping lines at matching revisions. [Plan](plans/CGK-Plan-Era7-Phase4-Evidence-Receipts-and-Manifests-2026-12.plan.md).
 - [x] **Phase 5 (`v6.5`) — Delta Delivery & Recovery.** Send changed lines against a verified session receipt and recover exact text on a miss. [Plan](plans/CGK-Plan-Era7-Phase5-Delta-Delivery-and-Recovery-2026-12.plan.md).
-- [ ] **Phase 6 (`v6.6`)**
+- [x] **Phase 6 (`v6.6`) — Incremental Indexing.** Track dirty files and evict cached enrichments for changed files and their transitive dependents. [Plan](plans/CGK-Plan-Era7-Phase6-Incremental-Indexing-2026-12.plan.md).
 
 ### Milestone 3 (`v6.7`–`v6.9`)
 - [ ] **Phase 7 (`v6.7`)**
