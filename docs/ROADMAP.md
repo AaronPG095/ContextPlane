@@ -155,7 +155,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ### Milestone 1 (`v6.1`–`v6.3`)
 - [x] **Phase 1 (`v6.1`): Accounting & Evaluation.** Count task evidence and retries with `o200k_base` and calibrate the estimator offline. [Plan](plans/CGK-Plan-Era7-Phase1-Accounting-Evaluation-2026-12.plan.md).
 - [x] **Phase 2 (`v6.2`): MCP Catalog Optimization.** Add compact and minimal tool profiles while preserving the full default. [Plan](plans/CGK-Plan-Era7-Phase2-MCP-Catalog-Optimization-2026-12.plan.md).
-- [ ] **Phase 3 (`v6.3`)**
+- [x] **Phase 3 (`v6.3`) — Compact Rendering Profiles.** Add compact and minimal symbol pages while preserving standard output by default. [Plan](plans/CGK-Plan-Era7-Phase3-Compact-Rendering-Profiles-2026-12.plan.md).
 
 ### Milestone 2 (`v6.4`–`v6.6`)
 - [ ] **Phase 4 (`v6.4`)**
