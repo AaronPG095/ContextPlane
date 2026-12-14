@@ -42,8 +42,41 @@ export class WorkingSetBus {
     this.expire(now);
     const current = this.leases.get(symbolKey);
     if (current ? current.agentId !== agentId : requireOwner) return false;
-    this.leases.set(symbolKey, { symbolKey, agentId, expiresAt });
+    // Renewals preserve lease identity. Release and reacquisition must invalidate pending transfers.
+    if (current) current.expiresAt = expiresAt;
+    else this.leases.set(symbolKey, { symbolKey, agentId, expiresAt });
     return true;
+  }
+
+  /** Capture the sender's live leases and return a synchronous all-or-nothing transfer. */
+  prepareLeaseTransfer(keys: readonly string[], from: string, to: string, ttlMs: number) {
+    const now = Date.now();
+    const deadline = now + ttlMs;
+    if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(deadline)) {
+      throw new RangeError('Invalid handoff TTL');
+    }
+    if (!from.trim() || !to.trim() || from === to || !keys.length || new Set(keys).size !== keys.length) {
+      throw new Error('Invalid handoff agents or targets');
+    }
+    this.expire(now);
+    const held = keys.map(key => {
+      const lease = this.leases.get(key);
+      if (!lease || lease.agentId !== from) throw new Error(`Lease conflict: ${key}`);
+      return lease;
+    });
+
+    return () => {
+      const acceptedAt = Date.now();
+      const expiresAt = acceptedAt + ttlMs;
+      if (acceptedAt >= deadline || !Number.isSafeInteger(expiresAt)) throw new Error('Expired handoff');
+      this.expire(acceptedAt);
+      for (const lease of held) {
+        if (this.leases.get(lease.symbolKey) !== lease) throw new Error(`Lease conflict: ${lease.symbolKey}`);
+      }
+      for (const { symbolKey } of held) {
+        this.leases.set(symbolKey, { symbolKey, agentId: to, expiresAt });
+      }
+    };
   }
 
   getLease(symbolKey: string): EditLease | undefined {
