@@ -166,12 +166,12 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 6 (`v6.6`) — Incremental Indexing.** Track dirty files and evict cached enrichments for changed files and their transitive dependents. [Plan](plans/CGK-Plan-Era7-Phase6-Incremental-Indexing-2026-12.plan.md).
 
 ### Milestone 3 (`v6.7`–`v6.9`)
-- [ ] **Phase 7 (`v6.7`)**
-- [ ] **Phase 8 (`v6.8`)**
-- [ ] **Phase 9 (`v6.9`)**
+- [ ] **Phase 7 (`v6.7`) — Multi-Agent Coordination:** Tailor working sets to recipients, integrate handoffs with leases, and share context across the swarm without conflicts.
+- [ ] **Phase 8 (`v6.8`) — Adaptive Retrieval Planner:** Score candidates using task outcomes and plan retrieval within the available token budget.
+- [ ] **Phase 9 (`v6.9`) — Task-Aware Assembly:** Assemble context packets for lookup, debugging, impact-analysis, and edit tasks within strict token budgets.
 
 ### Milestone 4 (`v7.0`)
-- [ ] **Phase 10 (`v7.0`)**
+- [ ] **Phase 10 (`v7.0`) — Unified Context Engine:** Consolidate accounting, evidence identity, delta delivery, incremental indexing, and coordinated retrieval behind clear module boundaries, with benchmark-gated opt-in/default transition and npm publish.
 
 ## Workflow & Prompt-Cache Principles
 
