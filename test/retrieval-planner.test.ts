@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { planRetrieval } from '../src/retrieval/planner.js';
+
+const first = { id: 'z', policyName: 'graph_deep', tokens: 6 } as const;
+const second = { id: 'a', policyName: 'lexical_tight', tokens: 5 } as const;
+const last = { id: 'b', policyName: 'hybrid_balanced', tokens: 4 } as const;
+const candidates = [first, second, last] as const;
+
+describe('planRetrieval', () => {
+  it('uses policy success and historical cost to prioritize candidates', () => {
+    const plan = planRetrieval(candidates, 10, [
+      { policyName: 'graph_deep', success: false, tokens: 100 },
+      { policyName: 'lexical_tight', success: true, tokens: 3000 },
+      { policyName: 'hybrid_balanced', success: true, tokens: 1000 },
+    ]);
+    expect(plan).toEqual({
+      selected: [{ ...last, score: 0.5 }, { ...second, score: 0.25 }],
+      totalTokens: 9,
+    });
+  });
+
+  it('skips candidates that no longer fit and accepts an exact fit', () => {
+    expect(planRetrieval(candidates, 10)).toEqual({
+      selected: [{ ...first, score: 0 }, { ...last, score: 0 }],
+      totalTokens: 10,
+    });
+    expect(planRetrieval(candidates, 3).selected).toEqual([]);
+  });
+
+  it('preserves input order without outcomes across repeated calls', () => {
+    const plan = planRetrieval(candidates, 15);
+    expect(plan.selected.map(item => item.id)).toEqual(['z', 'a', 'b']);
+    expect(planRetrieval(candidates, 15, [])).toEqual(plan);
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity])('rejects invalid budgets and costs of %s', tokens => {
+    expect(planRetrieval(candidates, tokens)).toEqual({ selected: [], totalTokens: 0 });
+    expect(planRetrieval([{ ...first, tokens }, second], 4).selected).toEqual([]);
+  });
+});

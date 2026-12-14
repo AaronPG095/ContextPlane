@@ -98,9 +98,21 @@ export function selectAdaptivePolicy(
   const candidate = promotion && RETRIEVAL_POLICIES[promotion.name];
   const active = candidate && !selectRetrievalPolicy() && candidate.maxChars <= query.budgetChars &&
     candidate.maxChars <= fallback.maxChars ? candidate : fallback;
-  const scores: Partial<Record<RetrievalPolicyName, number>> = {};
+  const scores = scorePolicies(outcomes);
   let shadow = active;
   let best = 0;
+  for (const policy of Object.values(RETRIEVAL_POLICIES)) {
+    const score = scores[policy.name];
+    if (score !== undefined && (score > best || (score === best && policy === active))) {
+      best = score;
+      shadow = policy;
+    }
+  }
+  return { active, shadow, scores };
+}
+
+export function scorePolicies(outcomes: readonly PolicyOutcome[]) {
+  const scores: Partial<Record<RetrievalPolicyName, number>> = {};
   for (const policy of Object.values(RETRIEVAL_POLICIES)) {
     let attempts = 0;
     let successes = 0;
@@ -113,12 +125,7 @@ export function selectAdaptivePolicy(
     }
     if (!attempts) continue;
     // Success rate discounted by mean cost in thousands of tokens.
-    const score = successes / (attempts + tokens / 1000);
-    scores[policy.name] = score;
-    if (score > best || (score === best && policy === active)) {
-      best = score;
-      shadow = policy;
-    }
+    scores[policy.name] = successes / (attempts + tokens / 1000);
   }
-  return { active, shadow, scores };
+  return scores;
 }

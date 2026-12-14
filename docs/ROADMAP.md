@@ -96,6 +96,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 - [ ] Era7 Phase5 Delta Delivery and Recovery *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase5-Delta-Delivery-and-Recovery-2026-12.plan.md`
 - [ ] Era7 Phase6 Incremental Indexing *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase6-Incremental-Indexing-2026-12.plan.md`
 - [ ] Era7 Phase7 Multi Agent Coordination *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase7-Multi-Agent-Coordination-2026-12.plan.md`
+- [ ] Era7 Phase8 Adaptive Retrieval Planner *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase8-Adaptive-Retrieval-Planner-2026-12.plan.md`
 
 ---
 
@@ -168,7 +169,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 
 ### Milestone 3 (`v6.7`–`v6.9`)
 - [x] **Phase 7 (`v6.7`) — Multi-Agent Coordination:** Tailor working sets to recipients, integrate handoffs with leases, and share context across the swarm without conflicts.
-- [ ] **Phase 8 (`v6.8`) — Adaptive Retrieval Planner:** Score candidates using task outcomes and plan retrieval within the available token budget.
+- [x] **Phase 8 (`v6.8`) — Adaptive Retrieval Planner:** Score candidates using task outcomes and plan retrieval within the available token budget.
 - [ ] **Phase 9 (`v6.9`) — Task-Aware Assembly:** Assemble context packets for lookup, debugging, impact-analysis, and edit tasks within strict token budgets.
 
 ### Milestone 4 (`v7.0`)
