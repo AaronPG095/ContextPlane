@@ -14,16 +14,27 @@ export function numberLines(lines: string[], start: number): string {
   return lines.map((text, idx) => `L${start + idx}: ${text}`).join('\n');
 }
 
+export type RenderProfile = 'standard' | 'compact' | 'minimal';
+
+function symbolHeader(item: ReadSymbolResult, tags: string, profile: RenderProfile): string {
+  const { symbol, start_line, end_line, hash } = item;
+  if (profile === 'standard') return `## ${symbol} (L${start_line}-L${end_line}) hash=${hash}${tags}\n`;
+  const anchor = start_line === end_line ? `L${start_line}` : `L${start_line}-L${end_line}`;
+  return `${symbol} ${anchor}${profile === 'compact' ? ` #${hash}${tags}` : ''}\n`;
+}
+
 export function layoutSymbols(
   sections: { item: ReadSymbolResult; tags: string }[],
   dependencies: SymbolSearchHit[],
+  profile: RenderProfile = 'standard',
 ) {
-  const separator = '\n---\n';
+  const standard = profile === 'standard';
+  const separator = standard ? '\n---\n' : '\n';
   let body = '';
   const itemRanges = sections.map(({ item, tags }) => {
     if (body) body += separator;
     const sectionStart = body.length;
-    body += `## ${item.symbol} (L${item.start_line}-L${item.end_line}) hash=${item.hash}${tags}\n`;
+    body += symbolHeader(item, tags, profile);
     const start = body.length;
     body += item.content;
     return { item, sectionStart, start, end: body.length };
@@ -31,26 +42,44 @@ export function layoutSymbols(
 
   const dependencyRanges: Array<{ hit: SymbolSearchHit; start: number; end: number }> = [];
   if (dependencies.length > 0) {
-    body += `${separator}## Dependencies (1-hop)`;
+    body += separator + (standard ? '## Dependencies (1-hop)' : 'Deps');
+    let previousPath: string | undefined;
     for (const hit of dependencies) {
       body += '\n';
       const start = body.length;
-      body += `  ${hit.rel_path}:L${hit.start_line} [${hit.kind}] ${hit.signature}`;
+      if (standard) {
+        body += `  ${hit.rel_path}:L${hit.start_line} [${hit.kind}] ${hit.signature}`;
+      } else {
+        const path = previousPath === hit.rel_path ? '' : hit.rel_path + ':';
+        const label = profile === 'minimal' ? hit.qualified_name : hit.signature;
+        body += `${path}L${hit.start_line} ${label}`;
+        // Only inherit paths small enough to repeat in a page prefix.
+        previousPath = hit.rel_path.length <= 1024 ? hit.rel_path : undefined;
+      }
       dependencyRanges.push({ hit, start, end: body.length });
     }
   }
-  return { body, itemRanges, dependencyRanges };
+  return { body, itemRanges, dependencyRanges, profile };
 }
 
 export function renderSymbolPage(
   file: string,
-  { body, itemRanges, dependencyRanges }: ReturnType<typeof layoutSymbols>,
+  { body, itemRanges, dependencyRanges, profile }: ReturnType<typeof layoutSymbols>,
   offset: number,
   cursorAt: (end: number) => string,
 ): ReadSymbolsResult {
-  const prefix = file.length <= 1024 ? `${file}:\n` : 'Source:\n';
-  const { end, footer } = budgetPage(body, offset, prefix, (end) =>
-    `\n... (continue read_symbol with the same arguments and cursor="${cursorAt(end)}")`,
+  let prefix = file.length <= 1024 ? `${file}:\n` : 'Source:\n';
+  if (profile !== 'standard' && offset > 0) {
+    // Restore the inherited path when pagination separates consecutive hits.
+    const index = dependencyRanges.findIndex(range => range.start === offset);
+    if (index > 0) {
+      const path = dependencyRanges[index].hit.rel_path;
+      if (path.length <= 1024 && path === dependencyRanges[index - 1].hit.rel_path) prefix += path + ':';
+    }
+  }
+  const { end, footer } = budgetPage(body, offset, prefix, (end) => profile === 'standard'
+    ? `\n... (continue read_symbol with the same arguments and cursor="${cursorAt(end)}")`
+    : `\ncursor=${cursorAt(end)}`,
   );
   const content = body.slice(offset, end) + footer;
   const pageItems = itemRanges

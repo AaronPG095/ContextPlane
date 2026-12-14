@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { indexWorkspace } from '../src/ast/indexer.js';
+import { countExactTokens } from '../src/budget/token-counter.js';
+import { RESPONSE_CHAR_BUDGET } from '../src/tools/response-budget.js';
 import { formatEdit, formatEdits, layoutSymbols, renderSymbolPage } from '../src/render/formatters.js';
 import { openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
@@ -25,6 +27,44 @@ it('renders tags without adding them to the retrieved source', () => {
   expect(page.text).toBe('a.ts:\n## n (L3-L3) hash=abc [hot]\nL3: const n = 1;');
   expect(page.items).toEqual([item]);
   expect(page.continuation).toBeUndefined();
+});
+
+it.each(['compact', 'minimal'] as const)('%s saves tokens and preserves locations across pages', profile => {
+  const file = 'app.ts';
+  const item = {
+    file, symbol: 'run', start_line: 3, end_line: 4, hash: 'abc',
+    content: 'L3: function run() {\nL4:   work(); }',
+  };
+  const sections = [{ item, tags: ' [hot]' }];
+  const path = 'src/shared/helpers.ts';
+  const hits = Array.from({ length: 900 }, (_, i) => ({
+    rel_path: path, qualified_name: `helper${i}`, kind: 'function',
+    signature: `function helper${i}()`, start_line: i + 1, end_line: i + 1,
+  }));
+  const pair = hits.slice(0, 2);
+  const standard = renderSymbolPage(file, layoutSymbols(sections, pair), 0, String);
+  expect(standard).toEqual(renderSymbolPage(file, layoutSymbols(sections, pair, 'standard'), 0, String));
+  const page = renderSymbolPage(file, layoutSymbols(sections, pair, profile), 0, String);
+  expect(countExactTokens(page.text)).toBeLessThan(countExactTokens(standard.text));
+  expect(page.text).toContain('app.ts:\nrun L3-L4');
+  expect(page.text).toContain(item.content);
+  expect(page.text.split(path)).toHaveLength(2);
+  expect(page.text).toMatch(/L1 .*helper0.*\nL2 .*helper1/);
+  expect(page.items).toEqual([item]);
+  expect(page.dependencies).toEqual(pair);
+
+  const layout = layoutSymbols(sections, hits, profile);
+  const first = renderSymbolPage(file, layout, 0, String);
+  expect(first.continuation).toBeDefined();
+  const collected = [...first.dependencies];
+  let current = first;
+  while (current.continuation) {
+    expect(current.text.length).toBeLessThanOrEqual(RESPONSE_CHAR_BUDGET);
+    current = renderSymbolPage(file, layout, Number(current.continuation), String);
+    expect(current.text).toContain(`${path}:L${collected.length + 1} `);
+    collected.push(...current.dependencies);
+  }
+  expect(collected).toEqual(hits);
 });
 
 it('keeps individual source lines separate from the ordered batch response', async () => {
