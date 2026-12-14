@@ -153,7 +153,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 ## Era 7 (`v6.1` → `v7.0`)
 
 ### Milestone 1 (`v6.1`–`v6.3`)
-- [ ] **Phase 1 (`v6.1`)**
+- [x] **Phase 1 (`v6.1`): Accounting & Evaluation.** Count task evidence and retries with `o200k_base` and calibrate the estimator offline. [Plan](plans/CGK-Plan-Era7-Phase1-Accounting-Evaluation-2026-12.plan.md).
 - [ ] **Phase 2 (`v6.2`)**
 - [ ] **Phase 3 (`v6.3`)**
 

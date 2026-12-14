@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import path, { basename, win32 } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { estimateTokens } from '../budget/estimator.js';
 import { selectRule } from '../compress/registry.js';
 import { getCacheDir, openDatabase } from './db.js';
 import { listCacheDbPaths, TelemetryQuery } from './telemetry-query.js';
@@ -122,9 +123,7 @@ interface StatsSuggestions {
   topHeavyCalls: HeavyCallRow[];
 }
 
-export function estimateTokens(chars: number): number {
-  return chars / 4;
-}
+export { estimateTokens };
 
 function calcSavedPct(baselineTokens: number, savedTokens: number): number {
   if (baselineTokens <= 0) return 0;

@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era7 Phase1 Accounting Evaluation
 ticket: local://CGK:CGK-Plan-Era7-Phase1-Accounting-Evaluation-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era7-Phase1-Accounting-Evaluation-2026-12
 agent: Codex
+branch: feat/v6.1-token-accounting
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-14
 ---
 # Era7 Phase1 Accounting Evaluation
 
@@ -28,11 +31,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Exact counts, calibration and recovery costs pass focused tests, typecheck and task evaluation. Both manifests and the roadmap reflect v6.1.
+- [x] AC1: Exact counts, calibration and recovery costs pass focused tests, typecheck and task evaluation. Both manifests and the roadmap reflect v6.1. verified(test): Typecheck passed, 4 focused tests passed, eval:tasks 4/4 with one recovery and 338 o200k_base tokens. Both manifests 6.1.0 and Phase 1 checked.
 
 ## Steps
 
-- [ ] Implement and test token accounting, integrate task evaluation, update release metadata and verify (AC1)
+- [x] Implement and test token accounting, integrate task evaluation, update release metadata and verify (AC1) verified(test): Typecheck passed, 4 focused tests passed, eval:tasks 4/4 with one recovery and 338 o200k_base tokens. Both manifests 6.1.0 and Phase 1 checked.
 
 ## Risks
 
