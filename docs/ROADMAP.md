@@ -92,6 +92,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 
 #### Phase 3: v3.3 — Add justified derived-result reuse
 - [x] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
+- [ ] Era7 Phase4 Evidence Receipts and Manifests *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase4-Evidence-Receipts-and-Manifests-2026-12.plan.md`
 
 ---
 
@@ -158,7 +159,7 @@ See the [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Cont
 - [x] **Phase 3 (`v6.3`) — Compact Rendering Profiles.** Add compact and minimal symbol pages while preserving standard output by default. [Plan](plans/CGK-Plan-Era7-Phase3-Compact-Rendering-Profiles-2026-12.plan.md).
 
 ### Milestone 2 (`v6.4`–`v6.6`)
-- [ ] **Phase 4 (`v6.4`)**
+- [x] **Phase 4 (`v6.4`) — Evidence Receipts & Manifests.** Track unique evidence per session and detect overlapping lines at matching revisions. [Plan](plans/CGK-Plan-Era7-Phase4-Evidence-Receipts-and-Manifests-2026-12.plan.md).
 - [ ] **Phase 5 (`v6.5`)**
 - [ ] **Phase 6 (`v6.6`)**
 
