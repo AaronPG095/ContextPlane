@@ -1,12 +1,16 @@
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
-  ErrorCode, ListToolsResultSchema, type JSONRPCMessage, type RequestId, type Result,
+  ErrorCode, ListToolsResultSchema, type JSONRPCMessage, type RequestId, type Result, type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { ArtifactStore } from '../store/artifacts.js';
 import { getDefaultDbPath, openDatabase } from '../store/db.js';
 import { fetchChunk, formatFetchHeader } from '../tools/fetch-chunk.js';
 import { RESPONSE_CHAR_BUDGET, safeFragmentEnd } from '../tools/response-budget.js';
+import {
+  EXECUTE_CODE_NAME, executeCodeArguments, executeCodeTool, executeSandboxedCode,
+  SEARCH_TOOLS_NAME, searchCatalog, searchToolsArguments, searchToolsTool,
+} from './code-mode.js';
 import { FETCH_TOOL_NAME, fetchArguments, fetchTool, gatewayTool, upstreamCallParams } from './tool-schemas.js';
 
 interface ProxyOptions {
@@ -15,6 +19,8 @@ interface ProxyOptions {
   rootDir: string;
   dbPath?: string;
   shrinkSchemas?: boolean;
+  codeMode?: boolean;
+  allowWrites?: boolean;
 }
 
 type PendingToolRequest =
@@ -32,7 +38,7 @@ function errorText(error: unknown): string {
 }
 
 export async function runMcpProxy(options: ProxyOptions): Promise<void> {
-  const { command, args, rootDir, dbPath, shrinkSchemas = false } = options;
+  const { command, args, rootDir, dbPath, shrinkSchemas = false, codeMode = false, allowWrites = false } = options;
   const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
   const store = new ArtifactStore(db);
   const upstream = new StdioClientTransport({
@@ -42,6 +48,10 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
   });
   const downstream = new StdioServerTransport();
   const pending = new Map<RequestId, PendingToolRequest>();
+  const internalPending = new Map<string, { resolve: (res: Result) => void; reject: (err: Error) => void }>();
+  let internalSeq = 0;
+  let upstreamCatalog: Tool[] | null = null;
+  let catalogPromise: Promise<Tool[]> | null = null;
   const ownedArtifacts = new Set<string>();
   let stopping = false;
   let failure: Error | undefined;
@@ -50,6 +60,10 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
 
   const stop = (): void => {
     stopping = true;
+    for (const entry of internalPending.values()) {
+      entry.reject(new Error('Proxy stopped before upstream responded.'));
+    }
+    internalPending.clear();
     signalStopped();
   };
   const fail = (error: Error): void => {
@@ -59,6 +73,37 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
   };
   const send = (transport: StdioClientTransport | StdioServerTransport, message: JSONRPCMessage): void => {
     if (!stopping) void transport.send(message).catch(fail);
+  };
+
+  const requestUpstream = (method: string, params: Record<string, unknown> = {}): Promise<Result> => {
+    const id = `__ctxplane_cm_${++internalSeq}`;
+    return new Promise<Result>((resolve, reject) => {
+      internalPending.set(id, { resolve, reject });
+      send(upstream, { jsonrpc: '2.0', id, method, params });
+    });
+  };
+
+  const ensureCatalog = async (): Promise<Tool[]> => {
+    if (upstreamCatalog) return upstreamCatalog;
+    if (!catalogPromise) {
+      catalogPromise = (async () => {
+        const all: Tool[] = [];
+        let cursor: string | undefined;
+        do {
+          const res = await requestUpstream('tools/list', cursor ? { cursor } : {});
+          const parsed = ListToolsResultSchema.safeParse(res);
+          if (!parsed.success) break;
+          all.push(...parsed.data.tools);
+          cursor = parsed.data.nextCursor;
+        } while (cursor);
+        upstreamCatalog = all;
+        return all;
+      })().catch((err) => {
+        catalogPromise = null;
+        throw err;
+      });
+    }
+    return catalogPromise;
   };
 
   const spill = (result: Result, request: Extract<PendingToolRequest, { method: 'tools/call' }>): Result => {
@@ -94,9 +139,89 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
     if (stopping) return;
     if ('method' in message && 'id' in message) {
       if (message.method === 'tools/list') {
+        if (codeMode) {
+          const reqId = message.id;
+          void ensureCatalog()
+            .then(() => {
+              send(downstream, {
+                jsonrpc: '2.0',
+                id: reqId,
+                result: { tools: [searchToolsTool, executeCodeTool, fetchTool] },
+              });
+            })
+            .catch((error) => {
+              send(downstream, {
+                jsonrpc: '2.0',
+                id: reqId,
+                error: { code: ErrorCode.InternalError, message: errorText(error) },
+              });
+            });
+          return;
+        }
         pending.set(message.id, { method: 'tools/list', firstPage: message.params?.cursor === undefined });
       } else if (message.method === 'tools/call') {
         const call = upstreamCallParams(message.params);
+        if (codeMode && call?.name === SEARCH_TOOLS_NAME) {
+          const reqId = message.id;
+          void (async () => {
+            const input = searchToolsArguments.parse(call.arguments);
+            const catalog = await ensureCatalog();
+            return textResult(searchCatalog(catalog, input.query, input.limit));
+          })()
+            .then((result) => send(downstream, { jsonrpc: '2.0', id: reqId, result }))
+            .catch((error) => {
+              send(downstream, {
+                jsonrpc: '2.0',
+                id: reqId,
+                error: { code: ErrorCode.InvalidParams, message: errorText(error) },
+              });
+            });
+          return;
+        }
+        if (codeMode && call?.name === EXECUTE_CODE_NAME) {
+          const reqId = message.id;
+          const startedAt = Date.now();
+          void (async () => {
+            const input = executeCodeArguments.parse(call.arguments);
+            const catalog = await ensureCatalog();
+            const execResult = await executeSandboxedCode({
+              code: input.code,
+              tools: catalog,
+              allowWrites,
+              timeoutMs: input.timeout_ms,
+              callUpstream: async (toolName, toolArgs) => {
+                const res = await requestUpstream('tools/call', { name: toolName, arguments: toolArgs });
+                if (res.isError) {
+                  const errMsg = Array.isArray(res.content)
+                    ? res.content.map((c) => ('text' in c ? c.text : JSON.stringify(c))).join('\n')
+                    : JSON.stringify(res);
+                  throw new Error(errMsg || `Upstream tool ${toolName} returned an error.`);
+                }
+                if (res.structuredContent !== undefined) return res.structuredContent;
+                if (Array.isArray(res.content) && res.content.length === 1 && res.content[0]?.type === 'text') {
+                  const txt = res.content[0].text;
+                  try { return JSON.parse(txt); } catch { return txt; }
+                }
+                return res.content;
+              },
+            });
+            const payload = execResult.logs.length > 0
+              ? JSON.stringify({ result: execResult.value, logs: execResult.logs, toolCalls: execResult.toolCalls }, null, 2)
+              : typeof execResult.value === 'string'
+                ? execResult.value
+                : JSON.stringify(execResult.value ?? null, null, 2);
+            return spill(textResult(payload), { method: 'tools/call', name: EXECUTE_CODE_NAME, startedAt });
+          })()
+            .then((result) => send(downstream, { jsonrpc: '2.0', id: reqId, result }))
+            .catch((error) => {
+              send(downstream, {
+                jsonrpc: '2.0',
+                id: reqId,
+                result: { ...textResult(errorText(error)), isError: true },
+              });
+            });
+          return;
+        }
         if (call?.name === FETCH_TOOL_NAME) {
           try {
             const input = fetchArguments.parse(call.arguments);
@@ -129,6 +254,18 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
 
   upstream.onmessage = (message) => {
     if (stopping) return;
+    if (!('method' in message) && typeof message.id === 'string' && internalPending.has(message.id)) {
+      const entry = internalPending.get(message.id)!;
+      internalPending.delete(message.id);
+      if ('error' in message && message.error) {
+        entry.reject(new Error(message.error.message || 'Upstream MCP error'));
+      } else if ('result' in message) {
+        entry.resolve(message.result as Result);
+      } else {
+        entry.reject(new Error('Invalid upstream MCP response'));
+      }
+      return;
+    }
     if (!('method' in message) && message.id !== undefined) {
       const request = pending.get(message.id);
       pending.delete(message.id);

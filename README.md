@@ -119,6 +119,8 @@ To reassemble exact evidence, start after the header on MCP fetch pages and afte
 ```powershell
 contextplane proxy -- node ./upstream-server.mjs
 contextplane proxy --shrink-schemas -- node ./upstream-server.mjs
+contextplane proxy --code-mode -- node ./upstream-server.mjs
+contextplane proxy --code-mode --allow-writes -- node ./upstream-server.mjs
 ```
 
 Configure your MCP client to launch `contextplane` with these arguments to wrap an existing stdio MCP server. Arguments after `--` are passed to the upstream process. Optional global `--root` and `--db` flags go before `proxy`.

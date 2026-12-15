@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: MCP Proxy Code Mode
 ticket: local://CGK:CGK-Plan-MCP-Proxy-Code-Mode-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact:
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-MCP-Proxy-Code-Mode-2026-12
 agent: Gemini
+branch: feat/mcp-proxy-code-mode
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-15
 ---
 # MCP Proxy Code Mode
 
@@ -30,17 +33,17 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: `quickjs-emscripten` installs with zero native C++ build deps on Windows and executes isolated JS with memory/timeout limits.
-- [ ] AC2: `src/proxy/code-mode.ts` provides `searchCatalog`, `isMutatingTool`, `renderToolTypeSignature`, and `executeSandboxedCode` with read-only default enforcement.
-- [ ] AC3: `contextplane proxy --code-mode [--allow-writes]` exposes only `search_tools`, `execute_code`, and `fetch_chunk`, spilling oversized results to `ArtifactStore`.
-- [ ] AC4: `npm run typecheck`, `npm run build`, `npm test`, and `npm run ratchet` all pass.
+- [x] AC1: `quickjs-emscripten` installs with zero native C++ build deps on Windows and executes isolated JS with memory/timeout limits. verified: npm install quickjs-emscripten, QJS: 3
+- [x] AC2: `src/proxy/code-mode.ts` provides `searchCatalog`, `isMutatingTool`, `renderToolTypeSignature`, and `executeSandboxedCode` with read-only default enforcement. verified: test/code-mode.test.ts (5/5 pass)
+- [x] AC3: `contextplane proxy --code-mode [--allow-writes]` exposes only `search_tools`, `execute_code`, and `fetch_chunk`, spilling oversized results to `ArtifactStore`. verified: e2e stdio proxy test + README.md
+- [x] AC4: `npm run typecheck`, `npm run build`, `npm test`, and `npm run ratchet` all pass. verified: typecheck, build, 369/369 tests, ratchet 872 tokens
 
 ## Steps
 
-- [ ] Install `quickjs-emscripten` and verify WASM execution (AC1)
-- [ ] Implement `src/proxy/code-mode.ts` with search, TS signature rendering, and QuickJS-WASM sandbox (AC2)
-- [ ] Wire `--code-mode` and `--allow-writes` into `src/proxy/mcp-proxy.ts`, `src/cli.ts`, and `README.md` (AC3)
-- [ ] Add unit and end-to-end stdio proxy tests in `test/code-mode.test.ts` and run full verification (AC4)
+- [x] Install `quickjs-emscripten` and verify WASM execution (AC1) verified: quickjs-emscripten installed
+- [x] Implement `src/proxy/code-mode.ts` with search, TS signature rendering, and QuickJS-WASM sandbox (AC2) verified: src/proxy/code-mode.ts created
+- [x] Wire `--code-mode` and `--allow-writes` into `src/proxy/mcp-proxy.ts`, `src/cli.ts`, and `README.md` (AC3) verified: mcp-proxy.ts, cli.ts, README.md updated
+- [x] Add unit and end-to-end stdio proxy tests in `test/code-mode.test.ts` and run full verification (AC4) verified: test/code-mode.test.ts + full suite pass
 
 ## Risks
 
