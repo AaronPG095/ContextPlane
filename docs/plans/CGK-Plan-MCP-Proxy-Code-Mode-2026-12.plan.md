@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: MCP Proxy Code Mode
 ticket: local://CGK:CGK-Plan-MCP-Proxy-Code-Mode-2026-12
-status: in-progress
+status: shipped
 priority: 
 state: 
 due: 
@@ -20,6 +20,7 @@ reviewSession: d20ececf-be43-40dc-bd41-941cf1f34650
 reviewProvenance: session-id
 baseBranch: main
 reviewFingerprint: 7e821d1fa2d118ce253cac729fe62c7ec22056cd8a2a3df281ee28d4ecc76da0
+pr: https://github.com/AaronPG095/ContextPlane/pull/102
 ---
 # MCP Proxy Code Mode
 
