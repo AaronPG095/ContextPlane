@@ -38,7 +38,7 @@ All ten phases are complete. Default adoption depends on benchmark results.
 ### Milestone 1 — Measurement & Discovery (v7.1–v7.3)
 
 - [x] **Phase 1 (v7.1) — Calibrated Token Accounting:** Wire exact `o200k_base` reference counting and calibrated fast estimates into live telemetry (≤ 5% held-out error).
-- [ ] **Phase 2 (v7.2) — MCP Schema Compression:** Compress full `tools/list` well below 900 tokens and prepare compact parity promotion.
+- [x] **Phase 2 (v7.2) — MCP Schema Compression:** Cap full `tools/list` at 780 `o200k_base` tokens and verify compact parity for shared tools and parameters.
 - [ ] **Phase 3 (v7.3) — End-to-End Task Evals:** Measure end-to-end context cost per successful task (discovery, arguments, responses, recovery).
 
 ### Milestone 2 — Production Integration (v7.4–v7.7)

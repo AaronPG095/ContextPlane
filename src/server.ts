@@ -152,6 +152,12 @@ function registerSession({
     name: 'contextplane',
     version: readPackageVersion(),
   });
+  const registerTool: McpServer['registerTool'] = (name, config, handler) => {
+    const tool = server.registerTool(name, config, handler);
+    // MCP defaults absent task support to forbidden for synchronous tools.
+    if (tool.execution?.taskSupport === 'forbidden') delete tool.execution;
+    return tool;
+  };
   const safeRecord = (telemetry: TelemetryStore, input: RecordToolEventInput): void =>
     recordToolEvent(telemetry, sessionId, input);
 
@@ -175,10 +181,10 @@ function registerSession({
     },
   );
 
-  if (!readOnly && !minimal) server.registerTool(
+  if (!readOnly && !minimal) registerTool(
     'run_compact',
     {
-      description: 'Run command, summarize output, return artifact_id.',
+      description: 'Run command for summary and artifact_id',
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -212,10 +218,10 @@ function registerSession({
     }),
   );
 
-  if (!minimal) server.registerTool(
+  if (!minimal) registerTool(
     'fetch_chunk',
     {
-      description: 'Fetch artifact lines by query or range.',
+      description: 'Fetch artifact lines',
       annotations: readOnlyAnnotations,
       inputSchema: mcpInput({
         artifact_id: z.string(),
@@ -249,12 +255,12 @@ function registerSession({
     query: z.string().optional(),
     root: z.string().optional(),
     focus_files: z.array(z.string()).optional(),
-    dedup: z.boolean().optional().describe('Set false to return the full map even if already shared.'),
+    dedup: z.boolean().optional().describe('False forces full map.'),
   });
-  server.registerTool(
+  registerTool(
     'repo_map',
     {
-      description: 'Rank or search files and symbols.',
+      description: 'Rank/search files and symbols',
       annotations: readOnlyAnnotations,
       inputSchema: profile === 'full' ? mapInput : mcpInput(mapInput.omit({ focus_files: true }).shape),
     },
@@ -281,10 +287,10 @@ function registerSession({
     }),
   );
 
-  server.registerTool(
+  registerTool(
     'symbol_outline',
     {
-      description: 'List file symbols and signatures.',
+      description: 'List symbol signatures',
       annotations: readOnlyAnnotations,
       inputSchema: mcpInput({
         file: z.string(),
@@ -318,10 +324,10 @@ function registerSession({
     cursor: z.string().optional(),
     root: z.string().optional(),
   });
-  server.registerTool(
+  registerTool(
     'read_symbol',
     {
-      description: 'Read symbol bodies and hashes.',
+      description: 'Read bodies and hashes',
       annotations: readOnlyAnnotations,
       inputSchema: minimal
         ? mcpInput(readInput.omit({ symbols: true, include_deps: true }).required({ symbol: true }).shape)
@@ -357,10 +363,10 @@ function registerSession({
     }),
   );
 
-  if (canEdit) server.registerTool(
+  if (canEdit) registerTool(
     'edit_symbol',
     {
-      description: 'Replace an AST declaration using its read_symbol hash.',
+      description: 'Replace declaration by read_symbol hash',
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -396,10 +402,10 @@ function registerSession({
     }),
   );
 
-  if (canEdit) server.registerTool(
+  if (canEdit) registerTool(
     'edit_symbols',
     {
-      description: 'Replace AST declarations using read_symbol hashes; optionally verify and roll back on failure.',
+      description: 'Replace by read_symbol hashes; roll back failed verification.',
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -440,10 +446,10 @@ function registerSession({
     }),
   );
 
-  if (!minimal) server.registerTool(
+  if (!minimal) registerTool(
     'find_references',
     {
-      description: 'Find call and type references, optionally scoped by declaration file.',
+      description: 'Find call/type references',
       annotations: readOnlyAnnotations,
       inputSchema: mcpInput({
         symbol: z.string(),
