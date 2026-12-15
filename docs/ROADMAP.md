@@ -99,6 +99,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 - [ ] Era7 Phase8 Adaptive Retrieval Planner *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase8-Adaptive-Retrieval-Planner-2026-12.plan.md`
 - [ ] Era7 Phase9 Task Aware Assembly *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase9-Task-Aware-Assembly-2026-12.plan.md`
 - [ ] Era7 Phase10 Unified Context Engine *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase10-Unified-Context-Engine-2026-12.plan.md`
+- [x] MCP Proxy Code Mode — `docs/plans/CGK-Plan-MCP-Proxy-Code-Mode-2026-12.plan.md`
 
 ---
 

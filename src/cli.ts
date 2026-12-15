@@ -45,7 +45,7 @@ Usage:
   contextplane serve --http [--port <p>] [--host <h>] [--token <t>]  Serve /mcp on 127.0.0.1:3000
   contextplane daemon [--root <dir>] [--db <path>] [--watch]  Start the shared query daemon
   contextplane --daemon [--root <dir>] [--db <path>]  Relay MCP stdio to the daemon
-  contextplane proxy [--shrink-schemas] -- <cmd> [args...]  Wrap an upstream MCP stdio server
+  contextplane proxy [--shrink-schemas] [--code-mode] [--allow-writes] -- <cmd> [args...]  Wrap an upstream MCP stdio server
   contextplane run <command...>             Run command & print compact summary
   contextplane fetch <artifact_id> [--query <q>] [--range <a..b>] [--context <n>] [--max-lines <n>] [--cursor <cursor>]
   contextplane [--root <dir>] [--db <path>] impact <file> <symbol>
@@ -561,14 +561,18 @@ async function main(): Promise<void> {
   }
 
   if (sub === 'proxy') {
-    const shrinkSchemas = rest[1] === '--shrink-schemas';
-    const separator = shrinkSchemas ? 2 : 1;
-    const [, command, ...args] = rest.slice(separator);
-    if (rest[separator] !== '--' || !command?.trim()) {
-      throw new Error('Usage: contextplane proxy [--shrink-schemas] -- <cmd> [args...]');
+    const sepIndex = rest.indexOf('--', 1);
+    const flagSlice = sepIndex >= 0 ? rest.slice(1, sepIndex) : rest.slice(1);
+    const shrinkSchemas = flagSlice.includes('--shrink-schemas');
+    const codeMode = flagSlice.includes('--code-mode');
+    const allowWrites = flagSlice.includes('--allow-writes');
+    const command = sepIndex >= 0 ? rest[sepIndex + 1] : undefined;
+    const args = sepIndex >= 0 ? rest.slice(sepIndex + 2) : [];
+    if (sepIndex < 1 || !command?.trim()) {
+      throw new Error('Usage: contextplane proxy [--shrink-schemas] [--code-mode] [--allow-writes] -- <cmd> [args...]');
     }
     const { runMcpProxy } = await import('./proxy/mcp-proxy.js');
-    await runMcpProxy({ command, args, shrinkSchemas, rootDir, dbPath });
+    await runMcpProxy({ command, args, shrinkSchemas, codeMode, allowWrites, rootDir, dbPath });
     return;
   }
 
