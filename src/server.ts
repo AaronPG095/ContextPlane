@@ -17,6 +17,7 @@ import { newSessionId } from './store/ledger.js';
 import type { SymbolStore } from './store/symbols.js';
 import type { RecordToolEventInput, TelemetryStore } from './store/telemetry.js';
 import { editSymbol, editSymbols } from './tools/edit-symbol.js';
+import { batchQuerySchema, runBatchQuery } from './tools/batch-query.js';
 import { findReferences } from './tools/find-references.js';
 import { formatEdit, formatEdits } from './render/formatters.js';
 import { readSymbolsWithRefresh } from './tools/read-symbol.js';
@@ -29,7 +30,7 @@ import { createWorkspaceSessions, type WorkspaceOptions, type WorkspaceSession }
 
 export interface GatekeeperServerOptions extends WorkspaceOptions {
   sessionId?: string;
-  toolProfile?: 'full' | 'compact' | 'minimal';
+  toolProfile?: 'full' | 'compact' | 'minimal' | 'batch';
 }
 
 export interface GatekeeperServerInstance {
@@ -451,6 +452,28 @@ function registerSession({
         durationMs: Date.now() - started,
       });
       return { content: [{ type: 'text', text: res.content }] };
+    }),
+  );
+
+  if (profile === 'batch') server.registerTool(
+    'batch_query',
+    {
+      description: 'Run a read-only batch of repo_map, symbol_outline, read_symbol, find_references, or fetch_chunk steps in one call.',
+      annotations: readOnlyAnnotations,
+      inputSchema: mcpInput(batchQuerySchema.shape),
+    },
+    ({ steps, root }) => track(async () => {
+      const ws = getWorkspace(root);
+      await ws.index.ensureIndexed();
+      const text = await runBatchQuery({
+        rootDir: ws.rootDir,
+        sessionId,
+        symbolStore: ws.symbolStore,
+        artifactStore: ws.artifactStore,
+        telemetryStore: ws.telemetryStore,
+        refreshFile: (target) => ws.index.refreshFile(target),
+      }, { steps, root });
+      return { content: [{ type: 'text', text }] };
     }),
   );
 

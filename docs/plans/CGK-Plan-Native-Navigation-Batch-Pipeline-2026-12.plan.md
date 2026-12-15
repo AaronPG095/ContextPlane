@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Native Navigation Batch Pipeline
 ticket: local://CGK:CGK-Plan-Native-Navigation-Batch-Pipeline-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact:
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Native-Navigation-Batch-Pipeline-2026-12
 agent: Gemini
+branch: feat/nav-batch-pipeline
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-15
 ---
 # Native Navigation Batch Pipeline
 
@@ -30,16 +33,16 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: `src/tools/batch-query.ts` implements `batchQuerySchema` and `runBatchQuery` for `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` (zero new deps, strictly read-only, budget-enforced, partial-error resilient).
-- [ ] AC2: `src/server.ts` supports `toolProfile: 'batch'` exposing `batch_query` while keeping `'full'` unchanged at 8 tools (< 900 tokens).
-- [ ] AC3: `src/cli.ts` supports `--tool-profile <full|compact|minimal|batch>` (and `CONTEXTPLANE_TOOL_PROFILE`) and `README.md` documents it.
-- [ ] AC4: `npm run typecheck`, `npm run build`, `test/batch-query.test.ts`, `test/mcp-server.test.ts`, `npm run ratchet`, and `npm run bench:nav` all pass.
+- [x] AC1: `src/tools/batch-query.ts` implements `batchQuerySchema` and `runBatchQuery` for `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` (zero new deps, strictly read-only, budget-enforced, partial-error resilient). verified: test/batch-query.test.ts (2/2 pass)
+- [x] AC2: `src/server.ts` supports `toolProfile: 'batch'` exposing `batch_query` while keeping `'full'` unchanged at 8 tools (< 900 tokens). verified: server.ts batch profile + full unchanged
+- [x] AC3: `src/cli.ts` supports `--tool-profile <full|compact|minimal|batch>` (and `CONTEXTPLANE_TOOL_PROFILE`) and `README.md` documents it. verified: cli.ts + README.md updated
+- [x] AC4: `npm run typecheck`, `npm run build`, `test/batch-query.test.ts`, `test/mcp-server.test.ts`, `npm run ratchet`, and `npm run bench:nav` all pass. verified: typecheck, build, batch-query + mcp-server tests, ratchet 872, bench:nav pass
 
 ## Steps
 
-- [ ] Implement `src/tools/batch-query.ts` with `batchQuerySchema` and `runBatchQuery` (AC1)
-- [ ] Wire `toolProfile: 'batch'` into `src/server.ts`, `--tool-profile` into `src/cli.ts`, and document in `README.md` (AC2, AC3)
-- [ ] Add unit and MCP server tests in `test/batch-query.test.ts` and run full verification (AC4)
+- [x] Implement `src/tools/batch-query.ts` with `batchQuerySchema` and `runBatchQuery` (AC1) verified: src/tools/batch-query.ts created
+- [x] Wire `toolProfile: 'batch'` into `src/server.ts`, `--tool-profile` into `src/cli.ts`, and document in `README.md` (AC2, AC3) verified: server.ts, cli.ts, README.md updated
+- [x] Add unit and MCP server tests in `test/batch-query.test.ts` and run full verification (AC4) verified: test/batch-query.test.ts + ratchet + bench:nav pass
 
 ## Risks
 
