@@ -92,13 +92,7 @@ See [Era 4 Context Retrieval blueprint](architecture/CGK-Blueprint-Era4-Context-
 
 #### Phase 3: v3.3 — Add justified derived-result reuse
 - [x] Add derived-result reuse only for repeat work that remains after phase 2; scope keys to workspace, revision, request, configuration and relevant Git state. Skip caching if invalidation costs erase the gain. Plan: `docs/plans/CGK-Plan-Era4-Reuse-Decision-2026-12.plan.md`. See [blueprint](architecture/CGK-Blueprint-Era4-Context-Retrieval.md#pr-slice-breakdown).
-- [ ] Era7 Phase4 Evidence Receipts and Manifests *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase4-Evidence-Receipts-and-Manifests-2026-12.plan.md`
-- [ ] Era7 Phase5 Delta Delivery and Recovery *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase5-Delta-Delivery-and-Recovery-2026-12.plan.md`
-- [ ] Era7 Phase6 Incremental Indexing *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase6-Incremental-Indexing-2026-12.plan.md`
-- [ ] Era7 Phase7 Multi Agent Coordination *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase7-Multi-Agent-Coordination-2026-12.plan.md`
-- [ ] Era7 Phase8 Adaptive Retrieval Planner *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase8-Adaptive-Retrieval-Planner-2026-12.plan.md`
-- [ ] Era7 Phase9 Task Aware Assembly *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase9-Task-Aware-Assembly-2026-12.plan.md`
-- [ ] Era7 Phase10 Unified Context Engine *(in progress)* — `docs/plans/CGK-Plan-Era7-Phase10-Unified-Context-Engine-2026-12.plan.md`
+- [x] Native Navigation Batch Pipeline — `docs/plans/CGK-Plan-Native-Navigation-Batch-Pipeline-2026-12.plan.md`
 
 ---
 
