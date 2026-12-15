@@ -14,6 +14,12 @@ agent: Gemini
 branch: feat/nav-batch-pipeline
 worktree: Context-Gatekeeper-MCP
 startedAt: 2026-12-15
+reviewedBy: Codex
+reviewVerdict: warn
+reviewSession: codex-astra
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: bfb648d5980ce93bf75996f70d997d4b47a3b9be72e33be1d3cba5a516a62e7f
 ---
 # Native Navigation Batch Pipeline
 
@@ -59,3 +65,4 @@ Approved plan: PR 3 of 4 (`ContextPlane` native read-only navigation batch pipel
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-15 10:38 UTC, Codex (review: warn): Codex gpt-6.3-astra: read-only allowlist, error isolation, full profile unchanged (872 tokens). Warn: single-step truncation can cut a read_symbol cursor (recoverable by standalone read_symbol; non-blocking). Prior test gap (truncation not exercised) fixed and verified. [reviewer: codex-astra]
