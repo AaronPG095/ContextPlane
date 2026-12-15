@@ -33,6 +33,27 @@ All ten phases are complete. Default adoption depends on benchmark results.
 
 **Pending npm releases** — `contextplane@6.0.0` and `contextplane@7.0.0`.
 
+## Era 8 — Production Context Engine (v7.1 → v8.0)
+
+### Milestone 1 — Measurement & Discovery (v7.1–v7.3)
+
+- [ ] **Phase 1 (v7.1) — Calibrated Token Accounting:** Wire exact `o200k_base` reference counting and calibrated fast estimates into live telemetry (≤ 5% held-out error).
+- [ ] **Phase 2 (v7.2) — MCP Schema Compression:** Compress full `tools/list` well below 900 tokens and prepare compact parity promotion.
+- [ ] **Phase 3 (v7.3) — End-to-End Task Evals:** Measure end-to-end context cost per successful task (discovery, arguments, responses, recovery).
+
+### Milestone 2 — Production Integration (v7.4–v7.7)
+
+- [ ] **Phase 4 (v7.4) — Live Engine Wiring:** Wire `UnifiedContextEngine` into live MCP tool handlers (shadow → opt-in → default).
+- [ ] **Phase 5 (v7.5) — Progressive Symbol Delivery:** Cut symbol context cost by 30% via progressive disclosure and compact rendering profiles.
+- [ ] **Phase 6 (v7.6) — Persistent Continuity:** Persist SQLite receipt metadata with bounded retention for cross-turn delta delivery (-40% repeated evidence).
+- [ ] **Phase 7 (v7.7) — Budget-Aware Tooling:** Enforce per-call and per-session token budgets across multi-step tool calls (-20% tool calls).
+
+### Milestone 3 — Adaptation & v8.0 Default (v7.8–v8.0)
+
+- [ ] **Phase 8 (v7.8) — Outcome-Driven Planning:** Deterministic policy selection with evaluated promotion.
+- [ ] **Phase 9 (v7.9) — Swarm Coordination:** Reduce multi-agent duplication (-30%) via persistent working-set receipts and lease-aware handoffs.
+- [ ] **Phase 10 (v8.0) — Default Context Engine:** Benchmark-gated transition of `UnifiedContextEngine` to default (-35% end-to-end tokens per successful task, zero regression).
+
 ## Workflow & Prompt-Cache Principles
 
 - **Deterministic Outputs:** Keep `AGENTS.md`, tool schemas (under `900` `o200k_base` tokens), and `repo_map` output strictly deterministic (no volatile timestamps) to maximize LLM prompt-cache hit rates.
