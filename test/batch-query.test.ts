@@ -19,6 +19,11 @@ describe('batch_query read-only navigation pipeline', () => {
         `export function add(a: number, b: number): number {\n  return a + b;\n}\n\nexport function doubleAdd(x: number): number {\n  return add(x, x);\n}\n`,
         'utf8',
       );
+      writeFileSync(
+        join(tmp, 'large.ts'),
+        `export function large(): number {\n${'  // deterministic budget filler line\n'.repeat(700)}  return 1;\n}\n`,
+        'utf8',
+      );
       const sessions = createWorkspaceSessions({ rootDir: tmp });
       const workspace = sessions.defaultWorkspace;
       await workspace.index.ensureIndexed();
@@ -65,7 +70,7 @@ describe('batch_query read-only navigation pipeline', () => {
             ...Array.from({ length: 8 }, (_, i) => ({
               id: `r${i}`,
               tool: 'read_symbol' as const,
-              args: { file: 'math.ts', symbol: 'add' },
+              args: { file: 'large.ts', symbol: 'large' },
             })),
             { id: 'tail_err', tool: 'read_symbol', args: { file: 'missing.ts', symbol: 'x' } },
           ],
@@ -73,6 +78,9 @@ describe('batch_query read-only navigation pipeline', () => {
       );
       expect(bigOut).toContain('## [r0] read_symbol (ok)');
       expect(bigOut).toContain('## [tail_err] read_symbol (error)');
+      expect(bigOut).toContain('Truncated batch_query output');
+      expect(bigOut).toContain('Errors in batch:');
+      expect(bigOut).toContain('tail_err');
       await sessions.close();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
