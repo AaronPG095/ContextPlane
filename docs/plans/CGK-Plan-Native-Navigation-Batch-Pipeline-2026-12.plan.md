@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Native Navigation Batch Pipeline
 ticket: local://CGK:CGK-Plan-Native-Navigation-Batch-Pipeline-2026-12
-status: in-progress
+status: shipped
 priority: 
 state: 
 due: 
@@ -20,6 +20,7 @@ reviewSession: codex-astra
 reviewProvenance: session-id
 baseBranch: main
 reviewFingerprint: bfb648d5980ce93bf75996f70d997d4b47a3b9be72e33be1d3cba5a516a62e7f
+pr: https://github.com/AaronPG095/ContextPlane/pull/103
 ---
 # Native Navigation Batch Pipeline
 
