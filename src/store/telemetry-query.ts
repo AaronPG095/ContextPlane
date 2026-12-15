@@ -29,6 +29,8 @@ type EventTotals = {
   legacy_calls: number;
   baseline_chars: number;
   returned_chars: number;
+  baseline_tokens: number;
+  returned_tokens: number;
   avg_duration_ms: number;
 };
 
@@ -59,10 +61,18 @@ export class TelemetryQuery {
     const grouping = group === 'session' ? 'tool, attributed_rule' : group === 'tool' ? 'tool' : 'attributed_rule';
     const where = 'sessionId' in filter ? 'session_id = ?' : group === 'rule'
       ? "(tool = 'run_compact' OR rule IS NOT NULL) AND created_at >= ?" : 'created_at >= ?';
+    // The session ledger can open older databases read-only.
+    const calibrated = group !== 'session' || this.db.prepare('PRAGMA table_info(tool_events)').all()
+      .some(column => column.name === 'returned_tokens');
+    const tokens = (side: 'baseline' | 'returned') => {
+      const fallback = side + '_chars / 4.0';
+      return calibrated ? 'COALESCE(' + side + '_tokens, ' + fallback + ')' : fallback;
+    };
     return this.db.prepare(`
       SELECT tool, ${EVENT_RULE} AS attributed_rule, COUNT(*) AS calls,
         SUM(tool = 'run_compact') AS runs, SUM(measurement = 'legacy_mixed') AS legacy_calls,
         SUM(baseline_chars) AS baseline_chars, SUM(returned_chars) AS returned_chars,
+        SUM(${tokens('baseline')}) AS baseline_tokens, SUM(${tokens('returned')}) AS returned_tokens,
         AVG(duration_ms) AS avg_duration_ms
       FROM tool_events WHERE ${where}
       GROUP BY ${grouping} ORDER BY calls DESC, ${grouping}
@@ -80,10 +90,12 @@ export class TelemetryQuery {
   heavyCalls(sinceMs: number, rule?: string) {
     return this.db
       .prepare(
-        `SELECT tool, target, artifact_id, measurement, baseline_chars, returned_chars, duration_ms, created_at
+        `SELECT tool, target, artifact_id, measurement, baseline_chars, returned_chars, duration_ms, created_at,
+                COALESCE(baseline_tokens, baseline_chars / 4.0) AS baseline_tokens,
+                COALESCE(returned_tokens, returned_chars / 4.0) AS returned_tokens
          FROM tool_events
          WHERE created_at >= ? AND (? IS NULL OR (${EVENT_RULE}) = ?)
-         ORDER BY returned_chars DESC, created_at DESC
+         ORDER BY returned_tokens DESC, created_at DESC
          LIMIT 5`,
       )
       .all(sinceMs, rule ?? null, rule ?? null) as Array<{
@@ -93,6 +105,8 @@ export class TelemetryQuery {
       measurement: 'utf16_chars' | 'legacy_mixed';
       baseline_chars: number;
       returned_chars: number;
+      baseline_tokens: number;
+      returned_tokens: number;
       duration_ms: number;
       created_at: number;
     }>;

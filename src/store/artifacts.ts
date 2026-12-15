@@ -199,14 +199,14 @@ export class ArtifactStore {
       .run(id, preview.subarray(0, bytes));
   }
 
-  readTextPreview(id: string): string | undefined {
+  readTextPreview(id: string, includeNotice = true): string | undefined {
     const artifact = this.getArtifactSize(id);
     if (!artifact) return;
     if (needsArtifactPreview(artifact.raw_bytes, artifact.raw_lines)) {
       // Older large artifacts have no precomputed preview. Avoid loading their raw rows.
       const row = this.db.prepare('SELECT text FROM artifact_previews WHERE artifact_id = ?').get(id) as
         { text: Uint8Array } | undefined;
-      return (row ? Buffer.from(row.text).toString('utf8') : '') + ARTIFACT_TRUNCATION_NOTICE;
+      return (row ? Buffer.from(row.text).toString('utf8') : '') + (includeNotice ? ARTIFACT_TRUNCATION_NOTICE : '');
     }
     return this.fetchByLineRange(id, 1, artifact.raw_lines).map(({ text }) => text + '\n').join('');
   }

@@ -1,5 +1,5 @@
 import { encode } from 'gpt-tokenizer/encoding/o200k_base';
-import { estimateTokens } from './estimator.js';
+import { calibratedEstimateTokens, estimateTokens } from './estimator.js';
 
 export function countExactTokens(text: string): number {
   // Repository text can contain literal special-token markers.
@@ -21,4 +21,17 @@ export function calibrateEstimator(samples: readonly string[]) {
     // Multiply the telemetry estimate by this factor for this corpus.
     correctionFactor: estimatedTokens ? exactTokens / estimatedTokens : 1,
   };
+}
+
+// Bound live tokenizer work to 4096 UTF-16 units, spread across the response.
+export function countTelemetryTokens(text: string, totalChars = text.length): number {
+  const windows = 8;
+  const width = 512;
+  if (!text.length) return Math.round(estimateTokens(totalChars));
+  if (text.length <= windows * width) return Math.round(countExactTokens(text) * totalChars / text.length);
+  const samples = Array.from({ length: windows }, (_, i) => {
+    const start = Math.floor((i + 0.5) * text.length / windows - width / 2);
+    return text.slice(start, start + width);
+  });
+  return Math.round(calibratedEstimateTokens(totalChars, calibrateEstimator(samples).correctionFactor));
 }
