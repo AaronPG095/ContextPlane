@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { withTransaction } from './db.js';
 import { TelemetryQuery } from './telemetry-query.js';
-import { estimateTokens } from './telemetry.js';
 
 export function newSessionId(): string {
   return process.env.CONTEXTPLANE_SESSION_ID?.trim() || randomUUID();
@@ -80,8 +79,8 @@ export function readSessionLedger(paths: readonly string[], requestedSessionId?:
       withTransaction(db, 'read', () => {
         const rows = query.eventTotals('session', { sessionId });
         for (const row of rows) {
-          const baselineTokens = estimateTokens(row.baseline_chars);
-          const returnedTokens = estimateTokens(row.returned_chars);
+          const baselineTokens = row.baseline_tokens;
+          const returnedTokens = row.returned_tokens;
           const usage = { calls: row.calls, baselineTokens, returnedTokens, savedTokens: baselineTokens - returnedTokens };
           recordUsage(tools, row.tool, usage);
           if (row.attributed_rule) recordUsage(rules, row.attributed_rule, usage);

@@ -79,10 +79,15 @@ function reportProgress(
   }));
 }
 
-function safeFileChars(rootDir: string, relFile: string, fallback: number): number {
+function fileBaseline(root: string, file: string, fallback: string) {
+  const baselineText = safeFileText(root, file, fallback);
+  return { baselineText, baselineChars: baselineText.length };
+}
+
+function safeFileText(rootDir: string, relFile: string, fallback: string): string {
   try {
     const file = resolve(rootDir, relFile);
-    return statSync(file).isFile() ? readFileSync(file, 'utf8').length : fallback;
+    return statSync(file).isFile() ? readFileSync(file, 'utf8') : fallback;
   } catch {
     return fallback;
   }
@@ -265,7 +270,9 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'repo_map',
         target: query ? `query:${query}` : (path ?? '.'),
+        baselineText: res.content,
         baselineChars: res.content.length,
+        returnedText: delivered,
         returnedChars: delivered.length,
         durationMs: Date.now() - started,
       });
@@ -294,7 +301,8 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'symbol_outline',
         target: res.file,
-        baselineChars: safeFileChars(ws.rootDir, res.file, res.content.length),
+        ...fileBaseline(ws.rootDir, res.file, res.content),
+        returnedText: res.content,
         returnedChars: res.content.length,
         durationMs: Date.now() - started,
       });
@@ -338,7 +346,8 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'read_symbol',
         target: `${res.file}:${targets.join(',')}`,
-        baselineChars: safeFileChars(ws.rootDir, res.file, text.length),
+        ...fileBaseline(ws.rootDir, res.file, text),
+        returnedText: text,
         returnedChars: text.length,
         durationMs: Date.now() - started,
       });
@@ -377,7 +386,9 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'edit_symbol',
         target: `${file}#${symbol}`,
+        baselineText: text,
         baselineChars: text.length,
+        returnedText: text,
         returnedChars: text.length,
         durationMs: Date.now() - started,
       });
@@ -419,7 +430,9 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'edit_symbols',
         target: edits.map(({ file, symbol }) => `${file}#${symbol}`).join(','),
+        baselineText: text,
         baselineChars: text.length,
+        returnedText: text,
         returnedChars: text.length,
         durationMs: Date.now() - started,
       });
@@ -447,7 +460,9 @@ function registerSession({
       safeRecord(ws.telemetryStore, {
         tool: 'find_references',
         target: symbol,
+        baselineText: res.content,
         baselineChars: res.content.length,
+        returnedText: res.content,
         returnedChars: res.content.length,
         durationMs: Date.now() - started,
       });

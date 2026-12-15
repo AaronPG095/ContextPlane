@@ -1,3 +1,4 @@
+import { countTelemetryTokens } from '../budget/token-counter.js';
 import { existsSync, rmSync } from 'node:fs';
 import path, { basename, win32 } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -22,6 +23,9 @@ export interface RecordToolEventInput {
   tool: ToolName;
   target: string;
   artifactId?: string;
+  /** Full baseline or a bounded raw preview for large command output. */
+  baselineText?: string;
+  returnedText?: string;
   baselineChars: number;
   returnedChars: number;
   durationMs: number;
@@ -195,6 +199,10 @@ export class TelemetryStore {
   recordEvent(input: RecordToolEventInput): void {
     const returnedChars = Math.max(0, Math.round(input.returnedChars));
     const baselineChars = Math.max(0, Math.round(input.baselineChars));
+    const returnedTokens = input.returnedText === undefined ? null : countTelemetryTokens(input.returnedText);
+    const baselineTokens = input.baselineText === undefined ? null :
+      input.baselineText === input.returnedText && baselineChars === returnedChars
+        ? returnedTokens : countTelemetryTokens(input.baselineText, baselineChars);
     const durationMs = Math.max(0, Math.round(input.durationMs));
     const createdAt = input.createdAt ?? Date.now();
 
@@ -202,11 +210,11 @@ export class TelemetryStore {
       .prepare(
         `INSERT INTO tool_events(
            tool, target, baseline_chars, returned_chars, duration_ms, created_at,
-           measurement, artifact_id, rule, session_id
-         ) VALUES(?, ?, ?, ?, ?, ?, 'utf16_chars', ?, (SELECT rule FROM artifacts WHERE id = ?), ?)`,
+           measurement, artifact_id, rule, session_id, baseline_tokens, returned_tokens
+         ) VALUES(?, ?, ?, ?, ?, ?, 'utf16_chars', ?, (SELECT rule FROM artifacts WHERE id = ?), ?, ?, ?)`,
       )
       .run(input.tool, input.target, baselineChars, returnedChars, durationMs, createdAt,
-        input.artifactId ?? null, input.artifactId ?? null, input.sessionId ?? null);
+        input.artifactId ?? null, input.artifactId ?? null, input.sessionId ?? null, baselineTokens, returnedTokens);
   }
 
   getSummary(dbPath: string, options: StatsOptions = {}): RepoStatsSummary {
@@ -216,8 +224,8 @@ export class TelemetryStore {
     const toolRows = query.eventTotals('tool', { sinceMs });
 
     const byTool: ToolStatsRow[] = toolRows.map((row) => {
-      const baselineTokens = estimateTokens(row.baseline_chars);
-      const returnedTokens = estimateTokens(row.returned_chars);
+      const baselineTokens = row.baseline_tokens;
+      const returnedTokens = row.returned_tokens;
       const savedTokens = baselineTokens - returnedTokens;
       return {
         tool: row.tool,
@@ -238,8 +246,8 @@ export class TelemetryStore {
       options.rule === undefined || row.attributed_rule === options.rule,
     );
     const byRule: RuleStatsRow[] = matchingRules.map((row) => {
-      const baselineTokens = estimateTokens(row.baseline_chars);
-      const returnedTokens = estimateTokens(row.returned_chars);
+      const baselineTokens = row.baseline_tokens;
+      const returnedTokens = row.returned_tokens;
       const savedTokens = baselineTokens - returnedTokens;
       return {
         rule: row.attributed_rule!,
@@ -262,8 +270,8 @@ export class TelemetryStore {
       target: row.target,
       artifactId: row.artifact_id,
       measurement: row.measurement,
-      baselineTokens: estimateTokens(row.baseline_chars),
-      returnedTokens: estimateTokens(row.returned_chars),
+      baselineTokens: row.baseline_tokens,
+      returnedTokens: row.returned_tokens,
       returnedChars: row.returned_chars,
       durationMs: row.duration_ms,
       createdAt: row.created_at,
@@ -272,8 +280,8 @@ export class TelemetryStore {
     const calls = byTool.reduce((sum, r) => sum + r.calls, 0);
     const baselineChars = byTool.reduce((sum, r) => sum + r.baselineChars, 0);
     const returnedChars = byTool.reduce((sum, r) => sum + r.returnedChars, 0);
-    const baselineTokens = estimateTokens(baselineChars);
-    const returnedTokens = estimateTokens(returnedChars);
+    const baselineTokens = byTool.reduce((sum, r) => sum + r.baselineTokens, 0);
+    const returnedTokens = byTool.reduce((sum, r) => sum + r.returnedTokens, 0);
     const savedTokens = baselineTokens - returnedTokens;
     const genericCalls = ruleRows.find((r) => r.attributed_rule === 'generic')?.runs ?? 0;
 
@@ -345,11 +353,11 @@ export function aggregateStats(
 
   const toolMap = new Map<
     string,
-    { calls: number; baselineChars: number; returnedChars: number; weightedDuration: number }
+    { calls: number; baselineChars: number; returnedChars: number; baselineTokens: number; returnedTokens: number; weightedDuration: number }
   >();
   const ruleMap = new Map<
     string,
-    { calls: number; baselineChars: number; returnedChars: number }
+    { calls: number; baselineChars: number; returnedChars: number; baselineTokens: number; returnedTokens: number }
   >();
   const allHeavy: HeavyCallRow[] = [];
 
@@ -359,11 +367,15 @@ export function aggregateStats(
         calls: 0,
         baselineChars: 0,
         returnedChars: 0,
+        baselineTokens: 0,
+        returnedTokens: 0,
         weightedDuration: 0,
       };
       prev.calls += row.calls;
       prev.baselineChars += row.baselineChars;
       prev.returnedChars += row.returnedChars;
+      prev.baselineTokens += row.baselineTokens;
+      prev.returnedTokens += row.returnedTokens;
       prev.weightedDuration += row.avgDurationMs * row.calls;
       toolMap.set(row.tool, prev);
     }
@@ -372,10 +384,14 @@ export function aggregateStats(
         calls: 0,
         baselineChars: 0,
         returnedChars: 0,
+        baselineTokens: 0,
+        returnedTokens: 0,
       };
       prev.calls += row.calls;
       prev.baselineChars += row.baselineChars;
       prev.returnedChars += row.returnedChars;
+      prev.baselineTokens += row.baselineTokens;
+      prev.returnedTokens += row.returnedTokens;
       ruleMap.set(row.rule, prev);
     }
     allHeavy.push(...repo.topHeavyCalls);
@@ -383,8 +399,7 @@ export function aggregateStats(
 
   const byTool: ToolStatsRow[] = [...toolMap.entries()]
     .map(([tool, agg]) => {
-      const baselineTokens = estimateTokens(agg.baselineChars);
-      const returnedTokens = estimateTokens(agg.returnedChars);
+      const { baselineTokens, returnedTokens } = agg;
       const savedTokens = baselineTokens - returnedTokens;
       return {
         tool,
@@ -402,8 +417,7 @@ export function aggregateStats(
 
   const byRule: RuleStatsRow[] = [...ruleMap.entries()]
     .map(([rule, agg]) => {
-      const baselineTokens = estimateTokens(agg.baselineChars);
-      const returnedTokens = estimateTokens(agg.returnedChars);
+      const { baselineTokens, returnedTokens } = agg;
       const savedTokens = baselineTokens - returnedTokens;
       return {
         rule,
@@ -416,13 +430,13 @@ export function aggregateStats(
     })
     .sort((a, b) => b.calls - a.calls || a.rule.localeCompare(b.rule));
 
-  allHeavy.sort((a, b) => b.returnedChars - a.returnedChars || b.createdAt - a.createdAt);
+  allHeavy.sort((a, b) => b.returnedTokens - a.returnedTokens || b.createdAt - a.createdAt);
 
   const calls = repos.reduce((sum, r) => sum + r.calls, 0);
   const baselineChars = repos.reduce((sum, r) => sum + r.baselineChars, 0);
   const returnedChars = repos.reduce((sum, r) => sum + r.returnedChars, 0);
-  const baselineTokens = estimateTokens(baselineChars);
-  const returnedTokens = estimateTokens(returnedChars);
+  const baselineTokens = repos.reduce((sum, r) => sum + r.baselineTokens, 0);
+  const returnedTokens = repos.reduce((sum, r) => sum + r.returnedTokens, 0);
   const savedTokens = baselineTokens - returnedTokens;
   const genericCalls = repos.reduce((sum, r) => sum + r.genericCalls, 0);
   const active = repos.filter((repo) => repo.calls > 0).length;

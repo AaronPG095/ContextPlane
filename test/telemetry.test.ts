@@ -1,3 +1,4 @@
+import { measuredRunCompact } from '../src/tools/measured-artifacts.js';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -401,6 +402,9 @@ describe('TelemetryStore and stats aggregation', () => {
         'symbol_outline',
       ]);
       expect(summary.baselineChars).toBe(source.length * 2);
+      expect(summary.baselineTokens).toBe(encode(source).length * 2);
+      expect(summary.returnedTokens).toBe(encode(outlineText).length +
+        encode((read.content as Array<{ text: string }>)[0].text).length);
       expect(summary.returnedChars).toBe(
         outlineText.length + (read.content as Array<{ text: string }>)[0].text.length,
       );
@@ -555,4 +559,60 @@ describe('TelemetryStore and stats aggregation', () => {
       else process.env.CONTEXTPLANE_CACHE_DIR = prevEnv;
     }
   });
+});
+
+it('keeps sampled live counts within 5% of full responses across stored summaries', () => {
+  const path = join(makeTempDir('calibrated-'), 'stats.db');
+  const db = openDatabase(path);
+  const responses = [
+    Array.from({ length: 240 }, (_, i) => `src/model-${i}.ts:42: export const item_${i} = load(${i});`).join('\n'),
+    Array.from({ length: 195 }, (_, i) => JSON.stringify({ id: i, ok: true, elapsed: i * 7 })).join('\n'),
+  ];
+  try {
+    const store = new TelemetryStore(db);
+    for (const text of responses) {
+      expect(text.length).toBeGreaterThan(4096);
+      store.recordEvent({
+        tool: 'run_compact', target: 'generic', durationMs: 1,
+        baselineText: text, baselineChars: text.length, returnedText: text, returnedChars: text.length,
+      });
+    }
+  } finally {
+    db.close();
+  }
+  const summary = aggregateStats([path]);
+  const exact = responses.reduce((sum, text) => sum + encode(text).length, 0);
+  expect(Math.abs(summary.returnedTokens - exact) / exact).toBeLessThanOrEqual(0.05);
+  expect(summary.baselineTokens).toBe(summary.returnedTokens);
+  expect(summary.byTool[0].returnedTokens).toBe(summary.returnedTokens);
+  expect(summary.byRule[0].returnedTokens).toBe(summary.returnedTokens);
+  expect(summary.topHeavyCalls.reduce((sum, row) => sum + row.returnedTokens, 0)).toBe(summary.returnedTokens);
+});
+
+it('counts raw command output before compression and ranks calls by tokens', async () => {
+  const cwd = makeTempDir('raw-count-');
+  const db = openDatabase(':memory:');
+  try {
+    const telemetryStore = new TelemetryStore(db);
+    const raw = 'diagnostic'.repeat(100);
+    writeFileSync(join(cwd, 'sample.cjs'), 'console.log(' + JSON.stringify(raw) + ')');
+    const { text, result } = await measuredRunCompact(
+      { artifactStore: new ArtifactStore(db), telemetryStore, sessionId: 'live' },
+      { command: 'node sample.cjs', argv: [process.execPath, 'sample.cjs'], cwd }, 'mcp',
+    );
+    expect(result.exit_code, text).toBe(0);
+    expect(telemetryStore.getSummary(cwd)).toMatchObject({
+      baselineTokens: encode(raw + '\n').length, returnedTokens: encode(text).length,
+    });
+    for (const returnedText of ['a'.repeat(90), '1234567890'.repeat(6)]) {
+      telemetryStore.recordEvent({
+        tool: 'read_symbol', target: String(returnedText.length), durationMs: 1,
+        baselineChars: 0, returnedChars: returnedText.length, returnedText,
+      });
+    }
+    const calls = telemetryStore.getSummary(cwd).topHeavyCalls;
+    expect(calls.filter(row => row.tool === 'read_symbol').map(row => row.target)).toEqual(['60', '90']);
+  } finally {
+    db.close();
+  }
 });

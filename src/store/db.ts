@@ -320,6 +320,9 @@ export function openDatabase(dbPath: string = getDefaultDbPath()): DatabaseSync 
     if (!hasColumn('artifacts', 'raw_chars')) {
       db.exec('ALTER TABLE artifacts ADD COLUMN raw_chars INTEGER;');
     }
+    for (const column of ['baseline_tokens', 'returned_tokens']) {
+      if (!hasColumn('tool_events', column)) db.exec(`ALTER TABLE tool_events ADD COLUMN ${column} INTEGER;`);
+    }
     if (!hasColumn('tool_events', 'measurement')) {
       db.exec("ALTER TABLE tool_events ADD COLUMN measurement TEXT NOT NULL DEFAULT 'legacy_mixed';");
     }

@@ -34,7 +34,9 @@ export async function measuredRunCompact(measurement: Measurement, input: RunCom
       sessionId,
       target: result.rule,
       artifactId: result.artifact_id,
+      baselineText: artifactStore.readTextPreview(result.artifact_id, false),
       baselineChars: artifactStore.getArtifact(result.artifact_id)?.raw_chars ?? 0,
+      returnedText: text,
       returnedChars: text.length,
       durationMs: Date.now() - started,
     });
@@ -54,6 +56,7 @@ export function measuredFetchChunk(measurement: Measurement, input: FetchChunkIn
     target: result.mode,
     artifactId: input.artifact_id,
     baselineChars: 0,
+    returnedText: text,
     returnedChars: text.length,
     durationMs: Date.now() - started,
   });
