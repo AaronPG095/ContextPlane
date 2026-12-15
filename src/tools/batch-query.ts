@@ -148,7 +148,11 @@ export async function runBatchQuery(
   if (combined.length <= RESPONSE_CHAR_BUDGET) {
     return combined;
   }
-  const notice = '\n\n[Truncated batch_query output at response budget; narrow step limits or split into smaller batches.]';
-  const cut = safeFragmentEnd(combined, RESPONSE_CHAR_BUDGET - notice.length);
+  const errorSteps = sections
+    .filter((s) => s.includes('(error)\n'))
+    .map((s) => s.split('\n')[0]);
+  const errorSummary = errorSteps.length > 0 ? `\nErrors in batch: ${errorSteps.join('; ')}` : '';
+  const notice = `\n\n[Truncated batch_query output at response budget; narrow step limits or split into smaller batches.${errorSummary}]`;
+  const cut = safeFragmentEnd(combined, Math.max(0, RESPONSE_CHAR_BUDGET - notice.length));
   return combined.slice(0, cut) + notice;
 }

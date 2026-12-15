@@ -49,6 +49,30 @@ describe('batch_query read-only navigation pipeline', () => {
       expect(out).toContain('return a + b;');
       expect(out).toContain('## [missing] read_symbol (error)');
       expect(out).toContain('## [refs] find_references (ok)');
+
+      // Budget truncation preserves error summary
+      const bigOut = await runBatchQuery(
+        {
+          rootDir: workspace.rootDir,
+          sessionId: 'test-session',
+          symbolStore: workspace.symbolStore,
+          artifactStore: workspace.artifactStore,
+          telemetryStore: workspace.telemetryStore,
+          refreshFile: (target) => workspace.index.refreshFile(target),
+        },
+        {
+          steps: [
+            ...Array.from({ length: 8 }, (_, i) => ({
+              id: `r${i}`,
+              tool: 'read_symbol' as const,
+              args: { file: 'math.ts', symbol: 'add' },
+            })),
+            { id: 'tail_err', tool: 'read_symbol', args: { file: 'missing.ts', symbol: 'x' } },
+          ],
+        },
+      );
+      expect(bigOut).toContain('## [r0] read_symbol (ok)');
+      expect(bigOut).toContain('## [tail_err] read_symbol (error)');
       await sessions.close();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
