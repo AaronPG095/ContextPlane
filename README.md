@@ -14,7 +14,8 @@ A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **O
 The default `full` includes all eight tools. `compact` omits both edit tools and
 `repo_map.focus_files`. It still allows command execution. `minimal` keeps only
 `repo_map`, `symbol_outline` and `read_symbol`, with one required `symbol` per read
-and no dependency expansion. Read-only sessions always exclude commands and edits.
+and no dependency expansion. `batch` (or `--tool-profile batch` / `CONTEXTPLANE_TOOL_PROFILE=batch`)
+adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. Read-only sessions always exclude commands and edits.
 
 | Tool | Purpose | Key Inputs |
 | :--- | :--- | :--- |

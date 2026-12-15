@@ -41,7 +41,7 @@ function printHelp(): void {
   console.error(`contextplane (alias: ctxplane) — Local-first MCP server & CLI proxy
 
 Usage:
-  contextplane [--root <dir>] [--db <path>] [--watch]  Start MCP stdio server
+  contextplane [--root <dir>] [--db <path>] [--watch] [--tool-profile <full|compact|minimal|batch>]  Start MCP stdio server
   contextplane serve --http [--port <p>] [--host <h>] [--token <t>]  Serve /mcp on 127.0.0.1:3000
   contextplane daemon [--root <dir>] [--db <path>] [--watch]  Start the shared query daemon
   contextplane --daemon [--root <dir>] [--db <path>]  Relay MCP stdio to the daemon
@@ -635,8 +635,13 @@ async function main(): Promise<void> {
     return;
   }
 
+  const profileArgIdx = rest.indexOf('--tool-profile');
+  const rawProfile = profileArgIdx >= 0 ? rest[profileArgIdx + 1] : process.env.CONTEXTPLANE_TOOL_PROFILE;
+  const toolProfile = rawProfile === 'full' || rawProfile === 'compact' || rawProfile === 'minimal' || rawProfile === 'batch'
+    ? rawProfile
+    : undefined;
   const { createGatekeeperServer } = await import('./server.js');
-  const instance = createGatekeeperServer({ rootDir, dbPath, watch });
+  const instance = createGatekeeperServer({ rootDir, dbPath, watch, toolProfile });
   const transport = new StdioServerTransport();
   let closed = false;
   const shutdown = () => {
