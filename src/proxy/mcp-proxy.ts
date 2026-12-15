@@ -238,6 +238,17 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
           }
           return;
         }
+        if (codeMode) {
+          send(downstream, {
+            jsonrpc: '2.0',
+            id: message.id,
+            error: {
+              code: ErrorCode.MethodNotFound,
+              message: `Tool "${call?.name ?? 'unknown'}" is not exposed in --code-mode. Use search_tools, execute_code, or fetch_chunk.`,
+            },
+          });
+          return;
+        }
         if (call) {
           pending.set(message.id, { method: 'tools/call', name: call.upstreamName, startedAt: Date.now() });
           if (call.name !== call.upstreamName) {

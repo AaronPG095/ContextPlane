@@ -176,7 +176,9 @@ export async function executeSandboxedCode(
   const logs: string[] = [];
   let logChars = 0;
   let toolCalls = 0;
+  let disposed = false;
   const inflight = new Set<Promise<void>>();
+  const pendingDeferreds = new Set<{ dispose: () => void }>();
 
   try {
     // Console capture
@@ -228,18 +230,22 @@ export async function executeSandboxedCode(
       }
 
       toolCalls++;
+      pendingDeferreds.add(deferred);
       const op = callUpstream(toolName, (rawArgs as Record<string, unknown>) ?? {})
         .then((res) => {
+          if (disposed) return;
           const handle = jsToHandle(vm, res);
           deferred.resolve(handle);
           handle.dispose();
         })
         .catch((err) => {
+          if (disposed) return;
           rejectDeferred(err instanceof Error ? err.message : String(err));
         })
         .finally(() => {
+          pendingDeferreds.delete(deferred);
           inflight.delete(op);
-          runtime.executePendingJobs();
+          if (!disposed) runtime.executePendingJobs();
         });
       inflight.add(op);
       return deferred.handle;
@@ -312,6 +318,11 @@ export async function executeSandboxedCode(
 
     return { value, logs, toolCalls };
   } finally {
+    disposed = true;
+    for (const deferred of pendingDeferreds) {
+      try { deferred.dispose(); } catch { /* already disposed */ }
+    }
+    pendingDeferreds.clear();
     vm.dispose();
     runtime.dispose();
   }
