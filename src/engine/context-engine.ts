@@ -6,6 +6,7 @@ import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt
 import { DirtyJournal } from '../index/dirty-journal.js';
 import { normalizeRelPath } from '../store/symbols.js';
 import { WorkingSetBus } from '../store/working-set-bus.js';
+import type { ReceiptStore } from '../store/receipt-store.js';
 
 export { applyEvidenceDelta } from '../evidence/delta.js';
 export type ContextCandidate = TaskCandidate & Evidence;
@@ -37,13 +38,14 @@ export class UnifiedContextEngine {
   private readonly sessions = new Map<string, { id: string; latest: Map<string, Snapshot> }>();
   private readonly offers = new WeakMap<Handoff, Snapshot[]>();
 
-  private constructor() {}
+  private constructor(private readonly receipts?: ReceiptStore) {}
 
-  static create({ enabled, benchmark = [] }: {
+  static create({ enabled, benchmark = [], receipts }: {
+    receipts?: ReceiptStore;
     enabled?: boolean;
     benchmark?: readonly ContextBenchmark[];
   } = {}): UnifiedContextEngine | undefined {
-    return (enabled ?? passesContextBenchmark(benchmark)) ? new UnifiedContextEngine() : undefined;
+    return (enabled ?? passesContextBenchmark(benchmark)) ? new UnifiedContextEngine(receipts) : undefined;
   }
 
   recordDependency(file: string, dependency: string): void {
@@ -53,6 +55,7 @@ export class UnifiedContextEngine {
   invalidate(file: string): string[] {
     this.journal.invalidateWithDependents(normalizeRelPath(file));
     const dirty = new Set(this.journal.getDirtyFiles());
+    for (const source of dirty) this.receipts?.invalidate(source);
     for (const { latest } of this.sessions.values()) {
       for (const [key, snapshot] of latest) {
         if (dirty.has(snapshot.receipt.source)) latest.delete(key);
@@ -76,7 +79,8 @@ export class UnifiedContextEngine {
     const selected = packet.selected.map(candidate => {
       const { id, tokens, text } = candidate;
       const previous = session.latest.get(id);
-      const delivery = deliverWithDeltaFallback(session.id, candidate, previous ? [previous.receipt] : []);
+      const delivery = deliverWithDeltaFallback(session.id, candidate, previous ? [previous.receipt] : [],
+        this.receipts && { store: this.receipts, agent, item: id });
       session.latest.set(id, { receipt: delivery.receipt, text });
       this.journal.clearDirty(delivery.receipt.source);
       return { id, tokens, delivery };
@@ -110,6 +114,7 @@ export class UnifiedContextEngine {
   }
 
   resetSession(agent: string): void {
+    this.receipts?.clear(agent);
     const session = this.sessions.get(agent);
     if (session) clearSessionManifest(session.id);
     this.sessions.delete(agent);

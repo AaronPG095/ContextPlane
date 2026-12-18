@@ -1,3 +1,10 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { onTestFinished } from 'vitest';
+import { UnifiedContextEngine, applyEvidenceDelta } from '../src/engine/context-engine.js';
+import { ReceiptStore } from '../src/store/receipt-store.js';
 import { describe, expect, it } from 'vitest';
 import {
   clearSessionManifest, detectOverlap, getSessionManifest, recordEvidence,
@@ -58,5 +65,73 @@ describe('evidence manifests', () => {
     expect(() => recordEvidence('invalid', { ...range, startLine: 0 })).toThrow(RangeError);
     expect(() => detectOverlap('invalid', { ...range, endLine: 2 })).toThrow(RangeError);
     expect(getSessionManifest('invalid')).toEqual([]);
+  });
+});
+
+describe('persistent continuity', () => {
+  const item = {
+    ...range, id: 'value', kind: 'definition' as const, policyName: 'lexical_tight' as const,
+    text: Array.from({ length: 5 }, (_, i) => '// ' + String(i).repeat(256)).join('\n'),
+  };
+
+  function restart(limit = 8) {
+    const dir = mkdtempSync(join(tmpdir(), 'receipts-'));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 'workspace.sqlite');
+    return (run: (engine: UnifiedContextEngine) => void) => {
+      const db = new DatabaseSync(path);
+      try {
+        run(UnifiedContextEngine.create({ enabled: true, receipts: new ReceiptStore(db, limit) })!);
+      } finally {
+        db.close();
+      }
+    };
+  }
+
+  function send(engine: UnifiedContextEngine, id = item.id, agent = 'a', text = item.text) {
+    return engine.assemble(agent, 'lookup', [{ ...item, id, text }], 4096).selected[0].delivery;
+  }
+
+  it('reconstructs evidence after reopening SQLite with at least 40% fewer wire bytes', () => {
+    const open = restart();
+    const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+    let fullBytes = 0;
+    open(engine => {
+      const first = send(engine);
+      expect(first.kind).toBe('full');
+      fullBytes = bytes(first);
+    });
+    open(engine => {
+      const repeat = send(engine);
+      if (repeat.kind !== 'delta') throw new Error('Expected persistent delta');
+      expect(applyEvidenceDelta(item.text, repeat.delta)).toBe(item.text);
+      expect(bytes(repeat)).toBeLessThanOrEqual(fullBytes * 0.6);
+      expect(send(engine, item.id, 'b').kind).toBe('full');
+    });
+    open(engine => expect(send(engine, item.id, 'a', 'changed').kind).toBe('full'));
+  });
+
+  it('prunes the least recently delivered receipt across agents', () => {
+    const open = restart(2);
+    open(engine => {
+      send(engine, 'one');
+      send(engine, 'two');
+      send(engine, 'one');
+      send(engine, 'three', 'b');
+    });
+    open(engine => {
+      expect(send(engine, 'one').kind).toBe('delta');
+      expect(send(engine, 'three', 'b').kind).toBe('delta');
+      expect(send(engine, 'two').kind).toBe('full');
+    });
+  });
+
+  it('honors reset and file invalidation even before loading a session', () => {
+    const open = restart();
+    open(engine => send(engine));
+    open(engine => engine.resetSession('a'));
+    open(engine => expect(send(engine).kind).toBe('full'));
+    open(engine => engine.invalidate(item.source));
+    open(engine => expect(send(engine).kind).toBe('full'));
   });
 });
