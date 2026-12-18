@@ -6,7 +6,7 @@ import { findReferences } from './find-references.js';
 import { measuredFetchChunk } from './measured-artifacts.js';
 import { readSymbolsWithRefresh } from './read-symbol.js';
 import { repoMap } from './repo-map.js';
-import { RESPONSE_CHAR_BUDGET, safeFragmentEnd } from './response-budget.js';
+import type { SessionBudgetTracker } from './response-budget.js';
 import { symbolOutline } from './symbol-outline.js';
 
 export const batchStepSchema = z.discriminatedUnion('tool', [
@@ -76,6 +76,7 @@ export type BatchQueryInput = z.infer<typeof batchQuerySchema>;
 export interface BatchQueryDeps {
   rootDir: string;
   sessionId: string;
+  budget: SessionBudgetTracker;
   symbolStore: SymbolStore;
   artifactStore: ArtifactStore;
   telemetryStore: TelemetryStore;
@@ -89,6 +90,7 @@ export async function runBatchQuery(
   const sections: string[] = [];
 
   for (const [index, step] of input.steps.entries()) {
+    if (!deps.budget.available) return '';
     const label = step.id?.trim() || `step_${index + 1}`;
     try {
       let output: string;
@@ -147,14 +149,10 @@ export async function runBatchQuery(
   }
 
   const combined = sections.join('\n\n');
-  if (combined.length <= RESPONSE_CHAR_BUDGET) {
-    return combined;
-  }
   const errorSteps = sections
     .filter((s) => s.includes('(error)\n'))
     .map((s) => s.split('\n')[0]);
   const errorSummary = errorSteps.length > 0 ? `\nErrors in batch: ${errorSteps.join('; ')}` : '';
   const notice = `\n\n[Truncated batch_query output at response budget; narrow step limits or split into smaller batches.${errorSummary}]`;
-  const cut = safeFragmentEnd(combined, Math.max(0, RESPONSE_CHAR_BUDGET - notice.length));
-  return combined.slice(0, cut) + notice;
+  return deps.budget.deliver(combined, notice);
 }

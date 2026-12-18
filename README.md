@@ -17,6 +17,11 @@ The default `full` includes all eight tools. `compact` omits both edit tools and
 and no dependency expansion. `batch` (or `--tool-profile batch` / `CONTEXTPLANE_TOOL_PROFILE=batch`)
 adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. Read-only sessions always exclude commands and edits.
 
+Batch responses share 32,000 `o200k_base` tokens per MCP session across workspace roots.
+Each response is capped at 3,000 tokens and 12,000 UTF-16 units, including headings,
+errors and truncation notices. Once exhausted, further batches return empty text
+without running steps. Standalone navigation calls remain available.
+
 | Tool | Purpose | Key Inputs |
 | :--- | :--- | :--- |
 | `run_compact` | Execute command, strip ANSI/noise, index raw output in SQLite FTS5, return compact summary (or delta on repeat runs, optionally with inline `query` matches) + `artifact_id` | `command`, `cwd?`, `timeout_ms?`, `delta?`, `query?` |

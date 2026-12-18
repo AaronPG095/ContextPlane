@@ -1,4 +1,49 @@
+import { countExactTokens } from '../budget/token-counter.js';
+
 export const RESPONSE_CHAR_BUDGET = 12_000;
+
+/** One instance per MCP session. Charge synchronously after async steps finish. */
+export class SessionBudgetTracker {
+  private remaining: number;
+
+  constructor(private readonly perCall = 3_000, perSession = 32_000) {
+    if (![perCall, perSession].every(n => Number.isSafeInteger(n) && n >= 0)) {
+      throw new RangeError('Token limits must be non-negative safe integers');
+    }
+    this.remaining = perSession;
+  }
+
+  get available(): number {
+    return Math.min(this.perCall, this.remaining);
+  }
+
+  deliver(body: string, notice: string): string {
+    const limit = this.available;
+    if (!limit) return '';
+    let result = body;
+    if (body.length > RESPONSE_CHAR_BUDGET || countExactTokens(body) > limit) {
+      // Even an error summary can exceed the remaining allowance.
+      const suffix = notice.length <= RESPONSE_CHAR_BUDGET && countExactTokens(notice) <= limit
+        ? notice : '';
+      const source = suffix ? body : notice;
+      let low = 0;
+      let high = Math.min(source.length, RESPONSE_CHAR_BUDGET - suffix.length);
+      result = suffix;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const candidate = source.slice(0, safeFragmentEnd(source, mid)) + suffix;
+        if (countExactTokens(candidate) <= limit) {
+          result = candidate;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+    }
+    this.remaining -= countExactTokens(result);
+    return result;
+  }
+}
 
 /** Keep whole map rows and account for the omission notice in the same budget. */
 export function budgetRows(
