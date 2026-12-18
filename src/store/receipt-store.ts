@@ -25,15 +25,23 @@ export class ReceiptStore {
 
   /** Refresh recency and return whether the last delivery matches exactly. */
   remember(agent: string, item: string, receipt: EvidenceReceipt, hash: string): boolean {
+    return this.rememberMany(agent, [{ item, receipt, hash }])[0];
+  }
+
+  /** One transaction per handoff, so failed offers leave no partial history. */
+  rememberMany(agent: string, entries: readonly { item: string; receipt: EvidenceReceipt; hash: string }[]): boolean[] {
     return withTransaction(this.db, 'write', () => {
-      const match = this.db.prepare(`SELECT 1 FROM evidence_receipts
-        WHERE agent = ? AND item = ? AND receipt_id = ? AND content_hash = ?`)
-        .get(agent, item, receipt.id, hash);
-      this.db.prepare(`INSERT OR REPLACE INTO evidence_receipts
-        (agent, item, source, receipt_id, content_hash) VALUES (?, ?, ?, ?, ?)`)
-        .run(agent, item, receipt.source, receipt.id, hash);
+      const lookup = this.db.prepare(`SELECT 1 FROM evidence_receipts
+        WHERE agent = ? AND item = ? AND receipt_id = ? AND content_hash = ?`);
+      const insert = this.db.prepare(`INSERT OR REPLACE INTO evidence_receipts
+        (agent, item, source, receipt_id, content_hash) VALUES (?, ?, ?, ?, ?)`);
+      const matches = entries.map(({ item, receipt, hash }) => {
+        const match = lookup.get(agent, item, receipt.id, hash);
+        insert.run(agent, item, receipt.source, receipt.id, hash);
+        return !!match;
+      });
       this.prune();
-      return !!match;
+      return matches;
     });
   }
 
