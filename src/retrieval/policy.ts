@@ -37,21 +37,27 @@ function qualifies(samples: readonly PolicyOutcome[], thresholds: PolicyThreshol
     samples.reduce((sum, sample) => sum + sample.tokens, 0) / samples.length <= thresholds.maxMeanTokens;
 }
 
-/** Evaluate only the last 100 events. A fresh live window monitors the promoted route. */
+/** Keep held-out results separate from observed tasks so neither can mask a regression. */
 export function promotePolicyIfEligible(
   candidate: RetrievalPolicyName,
-  outcomes: readonly PolicyOutcome[] = recent,
+  { heldOut, taskOutcomes = recent }: {
+    heldOut: readonly PolicyOutcome[];
+    taskOutcomes?: readonly PolicyOutcome[];
+  },
   overrides: Partial<PolicyThresholds> = {},
 ) {
   const thresholds = { ...defaults, ...overrides };
   const { minSamples, minSuccessRate, maxMeanTokens } = thresholds;
   if (!Object.hasOwn(RETRIEVAL_POLICIES, candidate) || promotion?.name === candidate ||
     !Number.isInteger(minSamples) || minSamples < 2 || minSamples > historyLimit ||
-    !(minSuccessRate > 0 && minSuccessRate <= 1) ||
+    !Number.isFinite(minSuccessRate) || !(minSuccessRate > 0 && minSuccessRate <= 1) ||
     !Number.isSafeInteger(maxMeanTokens) || maxMeanTokens < 0) return false;
 
-  const samples = outcomes.slice(-historyLimit).filter(o => o.policyName === candidate && valid(o));
-  if (!qualifies(samples, thresholds)) return false;
+  for (const window of [heldOut, taskOutcomes]) {
+    if (!Array.isArray(window)) return false;
+    const samples = window.slice(-historyLimit).filter(o => o?.policyName === candidate && valid(o));
+    if (!qualifies(samples, thresholds)) return false;
+  }
   promotion = { name: candidate, thresholds, live: [] };
   promotions++;
   return true;
