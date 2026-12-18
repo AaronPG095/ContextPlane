@@ -136,7 +136,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     return defaultRoot;
   };
 
-  const openSession = () => {
+  const openSession = (onRelease?: () => void) => {
     if (closing) throw new Error('ContextPlane server is closing.');
     const used = new Set<WorkspaceContext>();
     const pending = new Set<Promise<unknown>>();
@@ -188,6 +188,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     const release = () => releasing ??= (async () => {
       try {
         await Promise.allSettled(pending);
+        onRelease?.();
         const results = await Promise.allSettled([...used].map(async (ctx) => {
           const users = workspaceUsers.get(ctx)! - 1;
           if (users > 0) {
