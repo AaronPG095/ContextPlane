@@ -1,3 +1,4 @@
+import type { UnifiedContextEngine } from '../engine/context-engine.js';
 import { compressOutput, type CompressorRuleName } from '../compress/registry.js';
 import { runCommand, type RunCommandResult } from '../compress/runner.js';
 import type { ArtifactRecord, ArtifactStore } from '../store/artifacts.js';
@@ -5,6 +6,7 @@ import { fetchChunk } from './fetch-chunk.js';
 import { RESPONSE_CHAR_BUDGET } from './response-budget.js';
 
 export interface RunCompactInput {
+  engine?: UnifiedContextEngine;
   command: string;
   argv?: readonly string[];
   cwd?: string;
@@ -172,14 +174,19 @@ function saveCompactResult(
     }, header.length + matchesHeader.length);
     const evidence = matchesHeader + chunk.content;
     const remaining = RESPONSE_CHAR_BUDGET - header.length - evidence.length;
-    if (finalSummary.length + 1 <= remaining) {
-      finalSummary += '\n';
+    if (input.engine && compressed.rule === 'search' && result.exitCode === 0 &&
+        chunk.returned_lines && !chunk.truncated && finalSummary.length + 1 <= remaining) {
+      finalSummary = input.engine.focusSearch(record.id, record.raw_lines, evidence, finalSummary);
     } else {
-      const notice = '\n... (summary truncated)\n';
-      const end = remaining > notice.length ? finalSummary.lastIndexOf('\n', remaining - notice.length) : -1;
-      finalSummary = end >= 0 ? finalSummary.slice(0, end) + notice : '';
+      if (finalSummary.length + 1 <= remaining) {
+        finalSummary += '\n';
+      } else {
+        const notice = '\n... (summary truncated)\n';
+        const end = remaining > notice.length ? finalSummary.lastIndexOf('\n', remaining - notice.length) : -1;
+        finalSummary = end >= 0 ? finalSummary.slice(0, end) + notice : '';
+      }
+      finalSummary += evidence;
     }
-    finalSummary += evidence;
     continuation = chunk.continuation;
   }
   const summaryLines = finalSummary ? finalSummary.split('\n').length : 0;
