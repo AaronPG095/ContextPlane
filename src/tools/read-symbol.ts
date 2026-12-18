@@ -7,12 +7,13 @@ import {
   type SymbolSearchHit,
   type SymbolStore,
 } from '../store/symbols.js';
-import { layoutSymbols, numberLines, renderSymbolPage } from '../render/formatters.js';
+import { layoutSymbols, numberLines, renderSymbolPage, type RenderProfile } from '../render/formatters.js';
 
 export interface ReadSymbolInput {
   rootDir: string;
   file: string;
   symbol: string;
+  profile?: RenderProfile;
   includeDeps?: boolean;
   cursor?: string;
 }
@@ -31,6 +32,7 @@ export interface ReadSymbolsInput {
   rootDir: string;
   file: string;
   symbols: string[];
+  profile?: RenderProfile;
   includeDeps?: boolean;
   cursor?: string;
 }
@@ -54,7 +56,7 @@ class StaleFileIndexError extends Error {
 }
 
 /**
- * Reads the exact source lines for a single symbol (`Name` or `Parent.Name`)
+ * Reads numbered source or an indexed signature for a symbol (`Name` or `Parent.Name`)
  * from `file` using its indexed line range in `store`.
  */
 export function readSymbol(
@@ -65,6 +67,7 @@ export function readSymbol(
     rootDir: input.rootDir,
     file: input.file,
     symbols: [input.symbol],
+    profile: input.profile,
     includeDeps: input.includeDeps,
     cursor: input.cursor,
   });
@@ -77,7 +80,7 @@ export function readSymbol(
 }
 
 /**
- * Reads exact source bodies for one or more symbols in `file` with a single
+ * Reads bodies or signature previews for one or more symbols in `file` with a single
  * disk read, optionally appending 1-hop callee/type signatures.
  */
 export function readSymbols(
@@ -149,6 +152,7 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
     return sym;
   });
 
+  const profile = input.profile ?? 'standard';
   const source = raw.toString('utf8');
   const rawLines = source.replace(/\r\n/g, '\n').split('\n');
 
@@ -161,7 +165,7 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
       start_line: sym.start_line,
       end_line: sym.end_line,
       hash: sha256(span ? source.slice(span.start, span.end) : slice.join('\n')),
-      content: numberLines(slice, sym.start_line),
+      content: profile === 'standard' ? numberLines(slice, sym.start_line) : sym.signature,
     };
   });
 
@@ -179,7 +183,7 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
     }
   }
 
-  const layout = layoutSymbols(sections, [...depMap.values()]);
+  const layout = layoutSymbols(sections, [...depMap.values()], profile);
   const { body } = layout;
   const layoutHash = sha256(JSON.stringify([fullPath, input.symbols, !!input.includeDeps, body]));
   if (cursor && cursor[3] !== layoutHash) throw new Error(STALE_CURSOR);

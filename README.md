@@ -23,12 +23,14 @@ adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_r
 | `fetch_chunk` | Retrieve exact output from an artifact by FTS5 query, inclusive line range, or the first 50 lines | `artifact_id`, `query?`, `line_range?`, `context_lines?`, `max_lines?`, `cursor?` |
 | `repo_map` | Compact overview of indexed files and exported symbols ranked with Personalized PageRank, or FTS5 symbol search via `query` | `path?`, `depth?`, `limit?`, `query?`, `root?`, `focus_files?`, `dedup?` |
 | `symbol_outline` | Symbols, signatures, and line ranges in source order. Defaults to 80 symbols and supports case-insensitive substring filtering. | `file`, `root?`, `limit?`, `query?` |
-| `read_symbol` | Source lines and SHA-256 hashes for one or more symbols, optionally with 1-hop callee signatures | `file`, `symbol?`, `symbols?`, `include_deps?`, `cursor?`, `root?` |
+| `read_symbol` | Source lines or signature previews, optionally with 1-hop dependencies | `file`, `symbol?`, `symbols?`, `profile?`, `include_deps?`, `cursor?`, `root?` |
 | `edit_symbol` | Atomically replace one AST declaration and refresh its file in the index | `file`, `symbol`, `expected_hash`, `replacement`, `root?` |
 | `edit_symbols` | Validate and apply multiple hash-verified declaration edits with per-file atomic replacement; optionally verify and attempt rollback on failure | `edits`, `verify_command?`, `root?` |
 | `find_references` | Indexed call sites and type references | `symbol`, `file?`, `limit?`, `root?` |
 
 Pass the repository-relative declaration `file` for static matches in TypeScript/TSX, Python, Go, Rust, and C#. Scoped resolution follows static imports and aliases and skips ambiguous targets. Omitting `file` or selecting a language without scoped resolution uses name-only matching. TypeScript and TSX also follow relative re-exports and use the same resolved declarations for `read_symbol(include_deps: true)`.
+
+`read_symbol` defaults to `standard` for numbered source and SHA-256 hashes. Use `compact` for indexed signatures with hashes and tags or `minimal` for signatures and locations only. To expand a preview, repeat the read with `standard` and omit the cursor.
 
 `repo_map` and `read_symbol` return up to 12,000 characters, including omission and continuation notices. For a continued symbol read, repeat the same arguments with the returned `cursor`. If the source changes, start again with a fresh read. A source line larger than one page continues as exact text on the next page.
 

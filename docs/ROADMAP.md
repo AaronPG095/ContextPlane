@@ -44,7 +44,7 @@ All ten phases are complete. Default adoption depends on benchmark results.
 ### Milestone 2 — Production Integration (v7.4–v7.7)
 
 - [ ] **Phase 4 (v7.4) — Live Engine Wiring:** Wire `UnifiedContextEngine` into live MCP tool handlers (shadow → opt-in → default).
-- [ ] **Phase 5 (v7.5) — Progressive Symbol Delivery:** Cut symbol context cost by 30% via progressive disclosure and compact rendering profiles.
+- [x] **Phase 5 (v7.5) — Progressive Symbol Delivery:** Cut symbol context cost by 30% via progressive disclosure and compact rendering profiles.
 - [ ] **Phase 6 (v7.6) — Persistent Continuity:** Persist SQLite receipt metadata with bounded retention for cross-turn delta delivery (-40% repeated evidence).
 - [ ] **Phase 7 (v7.7) — Budget-Aware Tooling:** Enforce per-call and per-session token budgets across multi-step tool calls (-20% tool calls).
 

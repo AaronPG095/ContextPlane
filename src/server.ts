@@ -321,19 +321,20 @@ function registerSession({
     symbol: z.string().optional(),
     symbols: z.array(z.string()).min(1).optional(),
     include_deps: z.boolean().optional(),
+    profile: z.enum(['standard', 'compact', 'minimal']).optional(),
     cursor: z.string().optional(),
     root: z.string().optional(),
   });
   registerTool(
     'read_symbol',
     {
-      description: 'Read bodies and hashes',
+      description: 'Read bodies and hashes, or preview signatures with compact/minimal',
       annotations: readOnlyAnnotations,
       inputSchema: minimal
         ? mcpInput(readInput.omit({ symbols: true, include_deps: true }).required({ symbol: true }).shape)
         : readInput,
     },
-    ({ file, symbol, symbols, include_deps, cursor, root }: z.infer<typeof readInput>) => track(async () => {
+    ({ file, symbol, symbols, include_deps, profile: renderProfile, cursor, root }: z.infer<typeof readInput>) => track(async () => {
       const started = Date.now();
       const targets = symbols?.length ? symbols : symbol ? [symbol] : [];
       if (targets.length === 0) {
@@ -346,6 +347,7 @@ function registerSession({
         file,
         symbols: targets,
         includeDeps: include_deps,
+        profile: renderProfile,
         cursor,
       }, (target) => ws.index.refreshFile(target));
       const { text } = res;

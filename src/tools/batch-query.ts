@@ -38,6 +38,7 @@ export const batchStepSchema = z.discriminatedUnion('tool', [
       symbol: z.string().optional(),
       symbols: z.array(z.string()).optional(),
       include_deps: z.boolean().optional(),
+      profile: z.enum(['standard', 'compact', 'minimal']).optional(),
       cursor: z.string().optional(),
     }),
   }),
@@ -114,6 +115,7 @@ export async function runBatchQuery(
             file: step.args.file,
             symbols: targets,
             includeDeps: step.args.include_deps,
+            profile: step.args.profile,
             cursor: step.args.cursor,
           }, deps.refreshFile);
           output = res.text;
