@@ -1,4 +1,9 @@
 import { expect, test } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ReceiptStore } from '../src/store/receipt-store.js';
 import { countExactTokens } from '../src/budget/token-counter.js';
 import {
   applyEvidenceDelta, UnifiedContextEngine, type ContextCandidate, type ContextBenchmark,
@@ -10,6 +15,73 @@ const item: ContextCandidate = {
 };
 const updated = { ...item, revision: 2, text: '// value\nconst value = 2;' };
 const create = () => UnifiedContextEngine.create({ enabled: true })!;
+
+test('accepted swarm receipts survive restart and cut serialized handoff tokens by at least 30%', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swarm-'));
+  const file = join(dir, 'receipts.db');
+  let db = new DatabaseSync(file);
+  const open = () => UnifiedContextEngine.create({ enabled: true, receipts: new ReceiptStore(db) })!;
+  const large = { ...item, text: Array.from({ length: 80 }, (_, i) => `const value${i} = ${i};`).join('\n'), endLine: 80 };
+  const tokens = (result: unknown) => countExactTokens(JSON.stringify(result));
+  try {
+    let engine = open();
+    const pass = (from: string, to: string) =>
+      engine.acceptHandoff(to, engine.prepareHandoff(from, to, [item.id], 10000));
+    engine.assemble('a', 'edit', [large], 5000);
+    engine.bus.acquireLease(item.id, 'a', 10000);
+    const first = pass('a', 'b');
+    expect(first[0].content).toBe(large.text);
+    expect(pass('b', 'c')[0].content).toBe(large.text);
+    db.close();
+    db = new DatabaseSync(file);
+    engine = open();
+    expect(engine.assemble('c', 'edit', [large], 5000).selected[0].delivery.kind).toBe('delta');
+    engine.bus.acquireLease(item.id, 'c', 10000);
+    const repeat = pass('c', 'b');
+    expect(repeat[0].deduplicated).toBe(true);
+    expect(engine.bus.recover(repeat[0].handle)).toBe(large.text);
+    expect(tokens(repeat)).toBeLessThanOrEqual(tokens(first) * 0.7);
+    const changed = { ...large, revision: 2, text: large.text.replace(' = 0;', ' = 1;') };
+    const next = engine.assemble('b', 'edit', [changed], 5000).selected[0].delivery;
+    if (next.kind !== 'delta') throw new Error('Missing handoff base');
+    expect(applyEvidenceDelta(large.text, next.delta)).toBe(changed.text);
+    expect(pass('b', 'a')[0].content).toBe(changed.text);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test('lost leases leave no persistent receipt and reset forces full handoff on a warm bus', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const receipts = new ReceiptStore(db);
+    const engine = UnifiedContextEngine.create({ enabled: true, receipts })!;
+    engine.assemble('a', 'edit', [item], 100);
+    engine.bus.acquireLease(item.id, 'a', 10000);
+    const offer = () => engine.prepareHandoff('a', 'b', [item.id], 10000);
+    const lost = offer();
+    engine.bus.releaseLease(item.id, 'a');
+    engine.bus.acquireLease(item.id, 'a', 10000);
+    expect(() => engine.acceptHandoff('b', lost)).toThrow(/conflict/);
+    expect(engine.acceptHandoff('b', offer())[0].content).toBe(item.text);
+    engine.acceptHandoff('a', engine.prepareHandoff('b', 'a', [item.id], 10000));
+    engine.resetSession('b');
+    expect(engine.acceptHandoff('b', offer())[0].content).toBe(item.text);
+  } finally {
+    db.close();
+  }
+});
+
+test('invalidated in-memory receipts cannot suppress identical refreshed handoffs', () => {
+  const engine = create();
+  engine.assemble('b', 'edit', [item], 100);
+  engine.invalidate(item.source);
+  engine.assemble('a', 'edit', [item], 100);
+  engine.bus.acquireLease(item.id, 'a', 10000);
+  const offer = engine.prepareHandoff('a', 'b', [item.id], 10000);
+  expect(engine.acceptHandoff('b', offer)[0].content).toBe(item.text);
+});
 
 test('requires a passing comparison for every task unless explicitly configured', () => {
   const categories: ContextBenchmark['category'][] = ['lookup', 'debugging', 'edit', 'impact-analysis'];

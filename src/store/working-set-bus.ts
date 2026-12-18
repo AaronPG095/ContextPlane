@@ -19,6 +19,12 @@ export class WorkingSetBus {
     return this.dedupCache.recover(handle);
   }
 
+  deliverHandoff(agent: string, payload: string, revision?: number | string, known?: boolean) {
+    // Restore a recoverable handle on a cold bus. An explicit miss overrides old cache entries.
+    if (known) this.deliverForAgent(agent, payload, revision, true);
+    return this.deliverForAgent(agent, payload, revision, known === false);
+  }
+
   private expire(now: number): void {
     for (const [key, lease] of this.leases) {
       if (lease.expiresAt <= now) this.leases.delete(key);
@@ -49,7 +55,8 @@ export class WorkingSetBus {
   }
 
   /** Capture the sender's live leases and return a synchronous all-or-nothing transfer. */
-  prepareLeaseTransfer(keys: readonly string[], from: string, to: string, ttlMs: number) {
+  prepareLeaseTransfer(keys: readonly string[], from: string, to: string, ttlMs: number,
+    recordDelivery?: () => readonly boolean[]) {
     const now = Date.now();
     const deadline = now + ttlMs;
     if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(deadline)) {
@@ -73,9 +80,11 @@ export class WorkingSetBus {
       for (const lease of held) {
         if (this.leases.get(lease.symbolKey) !== lease) throw new Error(`Lease conflict: ${lease.symbolKey}`);
       }
+      const known = recordDelivery?.();
       for (const { symbolKey } of held) {
         this.leases.set(symbolKey, { symbolKey, agentId: to, expiresAt });
       }
+      return known;
     };
   }
 

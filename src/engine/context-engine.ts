@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { assembleTaskPacket, type TaskCandidate, type TaskType } from '../budget/allocator.js';
 import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/handoff.js';
-import { deliverWithDeltaFallback } from '../evidence/delta.js';
+import { deliverWithDeltaFallback, rememberHandoff } from '../evidence/delta.js';
 import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
 import { DirtyJournal } from '../index/dirty-journal.js';
 import { rankByPolicy } from '../retrieval/planner.js';
@@ -37,7 +37,7 @@ export class UnifiedContextEngine {
   readonly bus = new WorkingSetBus();
   private readonly journal = new DirtyJournal();
   private readonly sessions = new Map<string, { id: string; latest: Map<string, Snapshot> }>();
-  private readonly offers = new WeakMap<Handoff, Snapshot[]>();
+  private readonly offers = new WeakSet<Handoff>();
 
   private constructor(private readonly receipts?: ReceiptStore) {}
 
@@ -100,17 +100,28 @@ export class UnifiedContextEngine {
     const targets = snapshots.map(({ receipt, text }, i) => ({
       symbolKey: ids[i], payload: text, revision: receipt.revision,
     }));
-    const offer = prepareHandoff(from, to, targets, this.bus, ttlMs);
-    this.offers.set(offer, snapshots);
+    const offer = prepareHandoff(from, to, targets, this.bus, ttlMs, () => {
+      const latest = this.sessions.get(from)?.latest;
+      if (snapshots.some((s, i) => latest?.get(targets[i].symbolKey) !== s)) {
+        throw new Error('Invalid or stale handoff');
+      }
+      const session = this.sessions.get(to) ?? { id: randomUUID(), latest: new Map<string, Snapshot>() };
+      const entries = snapshots.map((s, i) => ({ ...s, item: targets[i].symbolKey }));
+      const received = rememberHandoff(session.id, to, entries, this.receipts);
+      this.sessions.set(to, session);
+      return received.map(({ receipt, text, known }, i) => {
+        const key = entries[i].item;
+        const previous = session.latest.get(key);
+        session.latest.set(key, { receipt, text });
+        return known ?? (previous?.receipt.id === receipt.id && previous.text === text);
+      });
+    });
+    this.offers.add(offer);
     return offer;
   }
 
   acceptHandoff(to: string, offer: Handoff) {
-    const snapshots = this.offers.get(offer);
-    const latest = this.sessions.get(offer.fromAgent)?.latest;
-    if (!snapshots || snapshots.some((s, i) => latest?.get(offer.targets[i].symbolKey) !== s)) {
-      throw new Error('Invalid or stale handoff');
-    }
+    if (!this.offers.has(offer)) throw new Error('Invalid or stale handoff');
     const deliveries = acceptHandoff(to, offer, this.bus);
     this.offers.delete(offer);
     return deliveries;

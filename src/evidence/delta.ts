@@ -59,6 +59,17 @@ export function applyEvidenceDelta(previous: string, delta: EvidenceDelta): stri
 // IDs are shared across sessions. Only a live receipt object owns its snapshot.
 const snapshots = new WeakMap<EvidenceReceipt, string>();
 
+export function rememberHandoff(sessionId: string, agent: string,
+  entries: readonly { item: string; receipt: EvidenceReceipt; text: string }[], store?: ReceiptStore) {
+  const matches = store?.rememberMany(agent, entries.map(({ item, receipt, text }) =>
+    ({ item, receipt, hash: hash(text) })));
+  return entries.map(({ receipt, text }, i) => {
+    const local = recordEvidence(sessionId, receipt);
+    snapshots.set(local, text);
+    return { receipt: local, text, known: matches?.[i] };
+  });
+}
+
 export function deliverWithDeltaFallback(
   sessionId: string,
   candidate: Evidence & { text: string },

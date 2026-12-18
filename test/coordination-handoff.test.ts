@@ -15,6 +15,20 @@ function setup() {
 }
 
 describe('coordinated handoffs', () => {
+  it('records only after lease checks and keeps the offer retryable on storage failure', () => {
+    const { bus, targets } = setup();
+    const record = vi.fn(() => [true, false]).mockImplementationOnce(() => { throw new Error('disk full'); });
+    const offer = prepareHandoff('sender', 'receiver', targets, bus, 50, record);
+    expect(() => acceptHandoff('other', offer, bus)).toThrow();
+    expect(record).not.toHaveBeenCalled();
+    expect(() => acceptHandoff('receiver', offer, bus)).toThrow('disk full');
+    expect(bus.listLeases().map(l => l.agentId)).toEqual(['sender', 'sender']);
+    const results = acceptHandoff('receiver', offer, bus);
+    expect(results.map(r => r.deduplicated)).toEqual([true, false]);
+    expect(bus.recover(results[0].handle)).toBe(targets[0].payload);
+    expect(bus.listLeases().map(l => l.agentId)).toEqual(['receiver', 'receiver']);
+  });
+
   afterEach(() => { vi.useRealTimers(); });
 
   it('compacts only revisions the receiver already has and preserves recovery', () => {

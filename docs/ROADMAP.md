@@ -51,7 +51,7 @@ All ten phases are complete. Default adoption depends on benchmark results.
 ### Milestone 3 — Adaptation & v8.0 Default (v7.8–v8.0)
 
 - [x] **Phase 8 (v7.8) — Outcome-Driven Planning:** Deterministic policy selection with evaluated promotion.
-- [ ] **Phase 9 (v7.9) — Swarm Coordination:** Reduce multi-agent duplication (-30%) via persistent working-set receipts and lease-aware handoffs.
+- [x] **Phase 9 (v7.9) — Swarm Coordination:** Reduce multi-agent duplication (-30%) via persistent working-set receipts and lease-aware handoffs.
 - [ ] **Phase 10 (v8.0) — Default Context Engine:** Benchmark-gated transition of `UnifiedContextEngine` to default (-35% end-to-end tokens per successful task, zero regression).
 
 ## Workflow & Prompt-Cache Principles
