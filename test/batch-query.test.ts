@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createGatekeeperServer } from '../src/server.js';
 import { runBatchQuery } from '../src/tools/batch-query.js';
+import { countExactTokens } from '../src/budget/token-counter.js';
+import { SessionBudgetTracker } from '../src/tools/response-budget.js';
 import { createWorkspaceSessions } from '../src/workspace-session.js';
 
 const ROOT = resolve(process.cwd());
@@ -24,12 +26,14 @@ describe('batch_query read-only navigation pipeline', () => {
         `export function large(): number {\n${'  // deterministic budget filler line\n'.repeat(700)}  return 1;\n}\n`,
         'utf8',
       );
-      const sessions = createWorkspaceSessions({ rootDir: tmp });
+      const sessions = createWorkspaceSessions({ dbPath: ':memory:', rootDir: tmp });
       const workspace = sessions.defaultWorkspace;
       await workspace.index.ensureIndexed();
 
+      const budget = new SessionBudgetTracker();
       const out = await runBatchQuery(
         {
+          budget,
           rootDir: workspace.rootDir,
           sessionId: 'test-session',
           symbolStore: workspace.symbolStore,
@@ -58,6 +62,7 @@ describe('batch_query read-only navigation pipeline', () => {
       // Budget truncation preserves error summary
       const bigOut = await runBatchQuery(
         {
+          budget,
           rootDir: workspace.rootDir,
           sessionId: 'test-session',
           symbolStore: workspace.symbolStore,
@@ -81,24 +86,40 @@ describe('batch_query read-only navigation pipeline', () => {
       expect(bigOut).toContain('Truncated batch_query output');
       expect(bigOut).toContain('Errors in batch:');
       expect(bigOut).toContain('tail_err');
+      expect(bigOut.length).toBeLessThanOrEqual(12000);
+      expect(countExactTokens(bigOut)).toBeLessThanOrEqual(3000);
+
+      const shared = new SessionBudgetTracker(100, 140);
+      const query = () => runBatchQuery({
+        ...workspace, budget: shared, sessionId: 'limited',
+        refreshFile: target => workspace.index.refreshFile(target),
+      }, { steps: [
+        { tool: 'read_symbol', args: { file: 'large.ts', symbol: 'large' } },
+        { tool: 'read_symbol', args: { file: 'missing.ts', symbol: 'x' } },
+      ] });
+      const responses = await Promise.all([query(), query(), query()]);
+      const costs = responses.map(countExactTokens);
+      expect(Math.max(...costs)).toBe(100);
+      expect(costs.reduce((sum, n) => sum + n, 0)).toBe(140);
+      expect(await query()).toBe('');
       await sessions.close();
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
 
-  it('exposes batch_query under --tool-profile batch while keeping full profile unchanged', async () => {
+  it('saves at least 20% of MCP calls for equivalent navigation results in batch profile', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'ctxplane-batch-mcp-'));
     try {
       writeFileSync(join(tmp, 'index.ts'), 'export function answer() { return 42; }\n', 'utf8');
 
-      const fullInstance = createGatekeeperServer({ rootDir: tmp, toolProfile: 'full' });
+      const fullInstance = createGatekeeperServer({ dbPath: ':memory:', rootDir: tmp, toolProfile: 'full' });
       expect(fullInstance).toBeDefined();
       await fullInstance.close();
 
       const transport = new StdioClientTransport({
         command: process.execPath,
-        args: [join(ROOT, 'dist', 'src', 'cli.js'), '--root', tmp],
+        args: [join(ROOT, 'dist', 'src', 'cli.js'), '--root', tmp, '--db', ':memory:'],
         cwd: ROOT,
         env: { ...process.env, CONTEXTPLANE_TOOL_PROFILE: 'batch' },
       });
@@ -109,13 +130,23 @@ describe('batch_query read-only navigation pipeline', () => {
         const names = list.tools.map((t) => t.name);
         expect(names).toContain('batch_query');
 
-        const res = await client.callTool({
-          name: 'batch_query',
-          arguments: {
-            steps: [{ id: 'outline', tool: 'symbol_outline', args: { file: 'index.ts' } }],
-          },
-        });
-        const text = (res.content[0] as { text: string }).text;
+        let calls = 0;
+        const call = async (name: string, args: Record<string, unknown>) => {
+          calls++;
+          const res = await client.callTool({ name, arguments: args });
+          expect(res.isError).toBeFalsy();
+          return (res.content[0] as { text: string }).text;
+        };
+        const steps = [
+          { id: 'map', tool: 'repo_map', args: { limit: 5 } },
+          { id: 'outline', tool: 'symbol_outline', args: { file: 'index.ts' } },
+        ];
+        const expected = [];
+        for (const step of steps) expected.push(await call(step.tool, step.args));
+        const baseline = calls;
+        const text = await call('batch_query', { steps });
+        for (const result of expected) expect(text).toContain(result);
+        expect((calls - baseline) / baseline).toBeLessThanOrEqual(0.8);
         expect(text).toContain('## [outline] symbol_outline (ok)');
         expect(text).toContain('answer');
       } finally {

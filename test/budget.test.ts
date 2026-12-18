@@ -5,6 +5,29 @@ import { expect, it } from 'vitest';
 import { openDatabase } from '../src/store/db.js';
 import { TelemetryStore } from '../src/store/telemetry.js';
 import { createBudgetReader } from '../src/store/budget.js';
+import { countExactTokens } from '../src/budget/token-counter.js';
+import { SessionBudgetTracker } from '../src/tools/response-budget.js';
+
+it('charges exact delivered tokens, including notices, against both limits', () => {
+  const budget = new SessionBudgetTracker(40, 55);
+  const body = '🙂漢'.repeat(100);
+  const first = budget.deliver(body, '[cut]');
+  expect(first).toMatch(/\[cut\]$/);
+  expect(first).not.toMatch(/[\uD800-\uDFFF]/u);
+  expect(countExactTokens(first)).toBeLessThanOrEqual(40);
+  expect(budget.available).toBe(55 - countExactTokens(first));
+  const second = budget.deliver(body, '[cut]');
+  expect(countExactTokens(first) + countExactTokens(second)).toBeLessThanOrEqual(55);
+  expect(budget.available).toBe(55 - countExactTokens(first) - countExactTokens(second));
+});
+
+it('isolates sessions and bounds oversized notices even at one token', () => {
+  const a = new SessionBudgetTracker(1, 1);
+  const b = new SessionBudgetTracker(1, 1);
+  expect(countExactTokens(a.deliver('too much text', ' error'.repeat(13000)))).toBe(1);
+  expect(a.deliver('ok', '')).toBe('');
+  expect(b.deliver('ok', '')).toBe('ok');
+});
 
 it('returns a live, versioned advisory snapshot and tracks prompt cache stability', () => {
   const rootDir = mkdtempSync(join(tmpdir(), 'cgk-budget-'));

@@ -18,6 +18,7 @@ import type { SymbolStore } from './store/symbols.js';
 import type { RecordToolEventInput, TelemetryStore } from './store/telemetry.js';
 import { editSymbol, editSymbols } from './tools/edit-symbol.js';
 import { batchQuerySchema, runBatchQuery } from './tools/batch-query.js';
+import { SessionBudgetTracker } from './tools/response-budget.js';
 import { findReferences } from './tools/find-references.js';
 import { formatEdit, formatEdits } from './render/formatters.js';
 import { readSymbolsWithRefresh } from './tools/read-symbol.js';
@@ -478,6 +479,7 @@ function registerSession({
     }),
   );
 
+  const batchBudget = new SessionBudgetTracker();
   if (profile === 'batch') server.registerTool(
     'batch_query',
     {
@@ -489,6 +491,7 @@ function registerSession({
       const ws = getWorkspace(root);
       await ws.index.ensureIndexed();
       const text = await runBatchQuery({
+        budget: batchBudget,
         rootDir: ws.rootDir,
         sessionId,
         symbolStore: ws.symbolStore,
