@@ -1,3 +1,4 @@
+import { createGatekeeperServer } from '../src/server.js';
 import { expect, test } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -83,10 +84,11 @@ test('invalidated in-memory receipts cannot suppress identical refreshed handoff
   expect(engine.acceptHandoff('b', offer)[0].content).toBe(item.text);
 });
 
-test('requires a passing comparison for every task unless explicitly configured', () => {
+test('defaults on and rejects incomplete or regressing benchmark overrides', () => {
   const categories: ContextBenchmark['category'][] = ['lookup', 'debugging', 'edit', 'impact-analysis'];
   const benchmark = categories.map(category => ({ category, success: true, tokenCost: 8, baselineTokens: 9 }));
-  expect(UnifiedContextEngine.create()).toBeUndefined();
+  expect(UnifiedContextEngine.create()).toBeInstanceOf(UnifiedContextEngine);
+  expect(UnifiedContextEngine.create({ benchmark: [] })).toBeUndefined();
   expect(UnifiedContextEngine.create({ benchmark })).toBeInstanceOf(UnifiedContextEngine);
   expect(UnifiedContextEngine.create({ benchmark, enabled: false })).toBeUndefined();
   expect(UnifiedContextEngine.create({ benchmark: benchmark.slice(1) })).toBeUndefined();
@@ -156,4 +158,23 @@ test('transfers leased evidence only on acceptance and rejects dirty offers', ()
   expect(engine.acceptHandoff('b', fresh)[0].content).toBe(updated.text);
   expect(engine.bus.getLease(item.id)?.agentId).toBe('b');
   expect(() => engine.acceptHandoff('b', fresh)).toThrow();
+});
+
+test('server activates the unified engine by default and supports explicit legacy mode', async () => {
+  const instance = createGatekeeperServer({ dbPath: ':memory:' });
+  const legacy = createGatekeeperServer({ dbPath: ':memory:', unifiedContextEngine: false });
+  try {
+    expect(instance.contextEngine).toBeInstanceOf(UnifiedContextEngine);
+    expect(legacy.contextEngine).toBeUndefined();
+  } finally {
+    await Promise.all([instance.close(), legacy.close()]);
+  }
+});
+
+test('focused search preserves small previews and falls back when matches exceed the budget', () => {
+  const engine = create();
+  const large = 'symbol '.repeat(400);
+  expect(engine.focusSearch('id', 1, 'match', 'preview')).toBe('preview\nmatch');
+  expect(engine.focusSearch('id', 1, large, 'preview')).toBe('preview\n' + large);
+  expect(engine.focusSearch('id', 1, 'match', large)).toBe('[search preview omitted; use fetch_chunk]\nmatch');
 });

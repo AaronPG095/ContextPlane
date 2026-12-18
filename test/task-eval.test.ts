@@ -17,8 +17,35 @@ test('task evaluation charges cold discovery, arguments, responses and recovery 
   }
   expect(report.totalTokens).toBe(3501);
   expect(report.costPerSuccessfulTask).toBe(3501 / 4);
+  expect(report.liveBaseline).toHaveLength(4);
+  expect(report.unified).toHaveLength(4);
+  let legacyTotal = 0;
+  let unifiedTotal = 0;
+  for (const [i, task] of report.unified.entries()) {
+    const baseline = report.liveBaseline[i];
+    expect(baseline.category).toBe(report.results[i].category);
+    expect(task).toMatchObject({ category: baseline.category, baselineTokens: baseline.tokenCost });
+    for (const result of [baseline, task]) {
+      const cost = result.breakdown;
+      expect(result.success).toBe(true);
+      expect(cost.discovery).toBe(778);
+      expect(cost.arguments).toBeGreaterThan(0);
+      expect(cost.responses).toBeGreaterThan(0);
+      expect(cost.recovery > 0).toBe(result.retry);
+      expect(result.tokenCost).toBe(cost.discovery + cost.arguments + cost.responses + cost.recovery);
+    }
+    expect(task.breakdown.arguments).toBe(baseline.breakdown.arguments);
+    expect(task.tokenCost).toBeLessThanOrEqual(baseline.tokenCost);
+    legacyTotal += baseline.tokenCost;
+    unifiedTotal += task.tokenCost;
+  }
+  expect(report.baselineCostPerSuccessfulTask).toBe(legacyTotal / 4);
+  expect(report.unifiedTotalTokens).toBe(unifiedTotal);
+  expect(report.unifiedCostPerSuccessfulTask).toBe(unifiedTotal / 4);
+  expect(report.reduction).toBeCloseTo(1 - unifiedTotal / legacyTotal);
+  expect(report.reduction).toBeGreaterThanOrEqual(0.35);
   // Calibration and unified assembly compare only the response text.
   expect(report.calibration.exactTokens).toBe(338);
   expect(report.unifiedPassed).toBe(true);
-  expect(report.unified.map((r: { baselineTokens: number }) => r.baselineTokens)).toEqual([75, 75, 75, 113]);
-});
+  expect(report.assembly.map((r: { baselineTokens: number }) => r.baselineTokens)).toEqual([75, 75, 75, 113]);
+}, 30_000);

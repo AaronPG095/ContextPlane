@@ -41,12 +41,32 @@ export class UnifiedContextEngine {
 
   private constructor(private readonly receipts?: ReceiptStore) {}
 
-  static create({ enabled, benchmark = [], receipts }: {
+  static create({ enabled, benchmark, receipts }: {
     receipts?: ReceiptStore;
     enabled?: boolean;
     benchmark?: readonly ContextBenchmark[];
   } = {}): UnifiedContextEngine | undefined {
-    return (enabled ?? passesContextBenchmark(benchmark)) ? new UnifiedContextEngine(receipts) : undefined;
+    return (enabled ?? (benchmark === undefined || passesContextBenchmark(benchmark)))
+      ? new UnifiedContextEngine(receipts) : undefined;
+  }
+
+  /** Prefer focused matches to a broad search preview. Raw lines stay in the artifact. */
+  focusSearch(artifact: string, lines: number, matches: string, preview: string): string {
+    const agent = randomUUID();
+    const base = { source: artifact, revision: 1, startLine: 1, endLine: lines, policyName: 'lexical_tight' } as const;
+    try {
+      const packet = this.assemble(agent, 'lookup', [
+        { ...base, id: 'matches', kind: 'definition', text: matches },
+        { ...base, id: 'preview', kind: 'reference', text: preview },
+      ], 256);
+      const notice = '[search preview omitted; use fetch_chunk]';
+      if (preview.length > notice.length && packet.selected.length === 1 && packet.selected[0].id === 'matches') {
+        return notice + '\n' + matches;
+      }
+      return preview + '\n' + matches;
+    } finally {
+      this.resetSession(agent);
+    }
   }
 
   recordDependency(file: string, dependency: string): void {

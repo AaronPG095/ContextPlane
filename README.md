@@ -10,6 +10,11 @@ A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **O
 
 ## MCP tools
 
+The unified context engine is enabled by default. Pass `unifiedContextEngine: false`
+to `createGatekeeperServer` for legacy responses. For successful searches with a
+`query`, the engine prioritizes matching lines over a broad preview when both
+would exceed 256 tokens. Use `fetch_chunk` to recover omitted lines.
+
 `createGatekeeperServer({ toolProfile: 'compact' })` selects a catalog for all sessions.
 The default `full` includes all eight tools. `compact` omits both edit tools and
 `repo_map.focus_files`. It still allows command execution. `minimal` keeps only
