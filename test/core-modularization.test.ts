@@ -94,3 +94,45 @@ it('keeps individual source lines separate from the ordered batch response', asy
     rmSync(rootDir, { recursive: true, force: true });
   }
 });
+
+it('saves at least 30% per preview profile and expands to unchanged numbered source', async () => {
+  const rootDir = mkdtempSync(join(tmpdir(), 'symbol-preview-'));
+  const db = openDatabase(':memory:');
+  try {
+    const store = new SymbolStore(db);
+    const file = 'stats.ts';
+    const signature = 'export function mean(values: number[]): number';
+    const lines = [
+      signature + ' {',
+      '  if (!values.length) throw new Error("Missing values");',
+      '  let total = 0;',
+      '  for (const value of values) {',
+      '    if (!Number.isFinite(value)) throw new Error("Invalid value");',
+      '    total += value;',
+      '  }',
+      '  return total / values.length;',
+      '}',
+    ];
+    writeFileSync(join(rootDir, file), lines.join('\n'));
+    await indexWorkspace(store, rootDir);
+
+    const input = { rootDir, file, symbols: ['mean'] };
+    const standard = readSymbols(store, input);
+    const tokens = countExactTokens(standard.text);
+    for (const profile of ['compact', 'minimal'] as const) {
+      const preview = readSymbols(store, { ...input, profile });
+      expect(countExactTokens(preview.text)).toBeLessThanOrEqual(tokens * 0.7);
+      expect(preview.text).toContain('mean L1-L9');
+      expect(preview.text.includes(standard.items[0].hash)).toBe(profile === 'compact');
+      expect(preview.items).toEqual([{ ...standard.items[0], content: signature }]);
+      expect(readSymbol(store, { rootDir, file, symbol: 'mean', profile })).toEqual(preview.items[0]);
+    }
+
+    const expanded = readSymbols(store, { ...input, profile: 'standard' });
+    expect(expanded).toEqual(standard);
+    expect(expanded.items[0].content).toBe(lines.map((line, i) => `L${i + 1}: ${line}`).join('\n'));
+  } finally {
+    db.close();
+    rmSync(rootDir, { recursive: true, force: true });
+  }
+});
