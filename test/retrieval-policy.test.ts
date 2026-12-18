@@ -59,6 +59,7 @@ describe('Local policy promotion', () => {
   const evidence = Array.from({ length: 10 }, (_, i) => ({
     policyName: 'hybrid_balanced' as const, success: i < 8, tokens: 2000,
   }));
+  const evaluation = { heldOut: evidence, taskOutcomes: evidence.map(o => ({ ...o })) };
   beforeAll(() => vi.stubEnv('CONTEXTPLANE_RETRIEVAL_POLICY', undefined));
   afterEach(() => {
     rollbackPolicy('cleanup');
@@ -66,14 +67,26 @@ describe('Local policy promotion', () => {
   });
   afterAll(() => vi.unstubAllEnvs());
 
+  it.each(['heldOut', 'taskOutcomes'])('independently gates %s', key => {
+    for (const window of [
+      evidence.slice(1),
+      evidence.map(o => ({ ...o, success: false })),
+      evidence.map(o => ({ ...o, tokens: 2001 })),
+      evidence.map(o => ({ ...o, policyName: 'graph_deep' })),
+    ]) {
+      expect(promotePolicyIfEligible(name, { ...evaluation, [key]: window })).toBe(false);
+      expect(selectAdaptivePolicy(query).active.name).toBe('graph_deep');
+    }
+  });
+
   it('requires sufficient recent, valid, affordable evidence', () => {
-    expect(promotePolicyIfEligible(name, evidence.slice(1))).toBe(false);
-    expect(promotePolicyIfEligible(name, evidence, { minSamples: 1 })).toBe(false);
-    expect(promotePolicyIfEligible(name, evidence, { minSuccessRate: 0.81 })).toBe(false);
-    expect(promotePolicyIfEligible(name, evidence, { maxMeanTokens: 1999 })).toBe(false);
+    expect(promotePolicyIfEligible(name, { ...evaluation, heldOut: evidence.slice(1) })).toBe(false);
+    expect(promotePolicyIfEligible(name, evaluation, { minSamples: 1 })).toBe(false);
+    expect(promotePolicyIfEligible(name, evaluation, { minSuccessRate: 0.81 })).toBe(false);
+    expect(promotePolicyIfEligible(name, evaluation, { maxMeanTokens: 1999 })).toBe(false);
     const invalid = { ...evidence[0], tokens: -1 };
-    expect(promotePolicyIfEligible(name, [...evidence, ...Array(100).fill(invalid)])).toBe(false);
-    expect(promotePolicyIfEligible(name, evidence)).toBe(true);
+    expect(promotePolicyIfEligible(name, { ...evaluation, heldOut: [...evidence, ...Array(100).fill(invalid)] })).toBe(false);
+    expect(promotePolicyIfEligible(name, evaluation)).toBe(true);
     expect(selectAdaptivePolicy(query).active.name).toBe(name);
     expect(selectAdaptivePolicy({ ...query, budgetChars: 2500 }).active.name).toBe('lexical_tight');
     expect(selectAdaptivePolicy({ ...query, taskType: 'lookup' }).active.name).toBe('lexical_tight');
@@ -83,7 +96,7 @@ describe('Local policy promotion', () => {
 
   it('isolates snapshots and records a manual rollback once', () => {
     const before = getPolicyObservability();
-    expect(promotePolicyIfEligible(name, evidence)).toBe(true);
+    expect(promotePolicyIfEligible(name, evaluation)).toBe(true);
     const snapshot = getPolicyObservability();
     snapshot.thresholds!.minSamples = 99;
     expect(getPolicyObservability().thresholds?.minSamples).toBe(10);
@@ -98,11 +111,11 @@ describe('Local policy promotion', () => {
   });
 
   it.each([[false, 100], [true, 4000]] as const)('rolls back on regression (%s, %i)', (success, tokens) => {
-    expect(promotePolicyIfEligible(name, evidence, { minSamples: 2 })).toBe(true);
+    expect(promotePolicyIfEligible(name, evaluation, { minSamples: 2 })).toBe(true);
     recordPolicyOutcome(name, true, 100);
     recordPolicyOutcome('graph_deep', false, 5000);
     recordPolicyOutcome(name, false, -1);
-    expect(promotePolicyIfEligible(name, evidence)).toBe(false);
+    expect(promotePolicyIfEligible(name, evaluation)).toBe(false);
     expect(getPolicyObservability().liveSamples).toBe(1);
     recordPolicyOutcome(name, success, tokens);
     expect(getPolicyObservability()).toMatchObject({

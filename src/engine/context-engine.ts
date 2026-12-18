@@ -4,6 +4,7 @@ import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/han
 import { deliverWithDeltaFallback } from '../evidence/delta.js';
 import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
 import { DirtyJournal } from '../index/dirty-journal.js';
+import { rankByPolicy } from '../retrieval/planner.js';
 import { normalizeRelPath } from '../store/symbols.js';
 import { WorkingSetBus } from '../store/working-set-bus.js';
 import type { ReceiptStore } from '../store/receipt-store.js';
@@ -66,7 +67,9 @@ export class UnifiedContextEngine {
 
   /** Budget reconstructed context. Supply fresh source text after invalidation. */
   assemble(agent: string, task: TaskType, candidates: readonly ContextCandidate[], budget: number) {
-    const packet = assembleTaskPacket(task, candidates, budget);
+    const route = task === 'impact-analysis' ? 'impact' : task === 'lookup' ? 'lookup' : 'explore';
+    const ranked = rankByPolicy(candidates, route, budget);
+    const packet = assembleTaskPacket(task, ranked, budget);
     // Validate the entire packet before recording any delivery receipts.
     const ids = new Set<string>();
     for (const candidate of packet.selected) {
