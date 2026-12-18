@@ -1,4 +1,5 @@
 export * from './engine/context-engine.js';
+export { ReceiptStore } from './store/receipt-store.js';
 export {
   openDatabase,
   getCacheDir,

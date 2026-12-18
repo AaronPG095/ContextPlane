@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ReceiptStore } from '../store/receipt-store.js';
 import { normalizeRelPath } from '../store/symbols.js';
 import { getSessionManifest, recordEvidence, type Evidence, type EvidenceReceipt } from './manifest.js';
 
@@ -62,6 +63,7 @@ export function deliverWithDeltaFallback(
   sessionId: string,
   candidate: Evidence & { text: string },
   manifest: readonly EvidenceReceipt[],
+  persistence?: { store: ReceiptStore; agent: string; item: string },
 ) {
   const source = normalizeRelPath(candidate.source);
   const live = new Map(getSessionManifest(sessionId).map(r => [r.id, r]));
@@ -77,7 +79,16 @@ export function deliverWithDeltaFallback(
   const receipt = recordEvidence(sessionId, candidate);
   const text = candidate.text;
   const existing = snapshots.get(receipt);
+  const digest = persistence && hash(text);
+  const repeated = persistence && digest && persistence.store.remember(
+    persistence.agent, persistence.item, receipt, digest);
   snapshots.set(receipt, text);
+
+  // After restart only an exact match can be reconstructed without storing source text.
+  if (!manifest.length && repeated && digest) {
+    const delta: EvidenceDelta = { baseHash: digest, targetHash: digest, hunks: [] };
+    return { kind: 'delta', receipt, baseId: receipt.id, delta } as const;
+  }
 
   if (!base || !prior || base.source !== source || base.revision !== prior.revision
       || base.startLine !== prior.startLine || base.endLine !== prior.endLine
