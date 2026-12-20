@@ -14,6 +14,13 @@ agent: Gemini
 branch: docs/canonical-roadmap-v2
 worktree: canonical-roadmap-v2
 startedAt: 2026-12-20
+reviewedBy: Codex
+reviewVerdict: pass
+reviewSession: 01a29314-bf31-7640-ba84-b66dc3be27f8
+reviewProvenance: session-id
+reviewModel: gpt-6.3-astra
+baseBranch: main
+reviewFingerprint: e92b64c73d040dff49e797dca6133aa7b0f1d2ae96bb3a6bfb2d45427449448c
 ---
 # Canonical Roadmap Migration
 
@@ -58,3 +65,4 @@ Aaron approved the full 6-PR plan and defaults in chat: "Go." Depends on `AI-Dev
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-20 10:53 UTC, Codex (review: pass): Independent re-review PASS: Eras 1-8 archived verbatim (incl. pending npm releases, exact Unicode symbols), Phase 8/9 restored, duplicate line removed, lint --strict passes (56L, 0 warnings). [reviewer: 01a29314-bf31-7640-ba84-b66dc3be27f8] (model: gpt-6.3-astra)
