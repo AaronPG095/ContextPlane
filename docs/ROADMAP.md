@@ -54,6 +54,24 @@ All ten phases are complete. Default adoption depends on benchmark results.
 - [x] **Phase 9 (v7.9) — Swarm Coordination:** Reduce multi-agent duplication (-30%) via persistent working-set receipts and lease-aware handoffs.
 - [x] **Phase 10 (v8.0) — Default Context Engine:** Benchmark-gated transition of `UnifiedContextEngine` to default (-35% end-to-end tokens per successful task, zero regression).
 
+## Era 9 — Federated Workspace Intelligence (v8.1 → v9.0)
+
+### Milestone 1 — Measurement, Stability & Warm Continuity (v8.1–v8.3)
+- [ ] **Phase 1 (v8.1) — Session Evaluation & Ratchet:** Expand task evals to >= 40 realistic scenarios (cold, warm, reopened, edit, multi-agent) with multi-turn ratchet gates.
+- [ ] **Phase 2 (v8.2) — Cache-Stable Discovery:** Compress and stabilize discovery prefixes (full <= 700 tokens, compact <= 450 tokens).
+- [ ] **Phase 3 (v8.3) — Persistent Live Continuity:** Wire persistent SQLite receipts into warm/reopened live MCP sessions.
+
+### Milestone 2 — Incremental Workspace & Bounded Precision (v8.4–v8.7)
+- [ ] **Phase 4 (v8.4) — Incremental Workspace Indexing:** Warm-start dirty-journal indexing and selective dependency invalidation.
+- [ ] **Phase 5 (v8.5) — Bounded Hybrid Retrieval:** Indexed semantic candidate generation, bounded RRF windows, >= 60% lower hybrid p95 latency, >= 15% nDCG@5.
+- [ ] **Phase 6 (v8.6) — Structural Evidence Compression:** Compress repeated paths, diagnostics, and stack traces with recoverable references (>= 35% fewer response tokens).
+- [ ] **Phase 7 (v8.7) — Adaptive Multi-Step Navigation:** Strategy selection using intent, confidence, and remaining budget (>= 30% fewer MCP round trips).
+
+### Milestone 3 — Federated Workspace Intelligence (v8.8–v9.0)
+- [ ] **Phase 8 (v8.8) — Scoped Repository Federation:** Explicit root manifests, repo-qualified evidence IDs, and optional SCIP enrichment.
+- [ ] **Phase 9 (v8.9) — Coordinated Agent Working Sets:** Shared validated evidence metadata, lease-aware handoffs, >= 40% lower duplicate retrieval tokens across 3 agents.
+- [ ] **Phase 10 (v9.0) — Adaptive Workspace Engine Default:** Benchmark-gated default rollout (-45% weighted session token cost, -50% warm navigation p95, zero regression).
+
 ## Workflow & Prompt-Cache Principles
 
 - **Deterministic Outputs:** Keep `AGENTS.md`, tool schemas (under `900` `o200k_base` tokens), and `repo_map` output strictly deterministic (no volatile timestamps) to maximize LLM prompt-cache hit rates.
