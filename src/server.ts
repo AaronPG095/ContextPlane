@@ -145,8 +145,6 @@ export function createGatekeeperServer(
   };
 }
 
-// Keep safe-integer validation without repeating JavaScript's limit in each schema.
-const toolInteger = (minimum: number) => z.number().int().min(minimum).meta({ maximum: undefined });
 const mcpInput = <T extends z.ZodRawShape>(shape: T) => z.object(shape).meta({ $schema: undefined });
 
 function registerSession({
@@ -155,13 +153,20 @@ function registerSession({
   profile: GatekeeperServerOptions['toolProfile'], engine: UnifiedContextEngine | undefined,
 ): McpServer {
   const minimal = profile === 'minimal';
+  const compact = profile === 'compact';
+  // Trim only discovery metadata. Zod still validates both bounds on every call.
+  const toolInteger = (minimum: number) => z.number().int().min(minimum).meta({
+    maximum: undefined, ...(compact && { minimum: undefined }),
+  });
   const canEdit = !readOnly && profile === 'full';
   const server = new McpServer({
     name: 'contextplane',
     version: readPackageVersion(),
   });
+  // The SDK lists tools in registration order. Keep registration synchronous
+  // and independent of workspace data, session identifiers and telemetry.
   const registerTool: McpServer['registerTool'] = (name, config, handler) => {
-    const tool = server.registerTool(name, config, handler);
+    const tool = server.registerTool(name, compact ? { ...config, description: undefined } : config, handler);
     // MCP defaults absent task support to forbidden for synchronous tools.
     if (tool.execution?.taskSupport === 'forbidden') delete tool.execution;
     return tool;
@@ -193,12 +198,7 @@ function registerSession({
     'run_compact',
     {
       description: 'Summarize command output',
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
+      // Command execution uses MCP's destructive, open-world defaults.
       inputSchema: mcpInput({
         command: z.string(),
         cwd: z.string().optional(),
@@ -299,7 +299,6 @@ function registerSession({
   registerTool(
     'symbol_outline',
     {
-      description: 'List symbol signatures',
       annotations: readOnlyAnnotations,
       inputSchema: mcpInput({
         file: z.string(),
@@ -379,9 +378,7 @@ function registerSession({
     {
       description: 'Replace declaration by read_symbol hash',
       annotations: {
-        readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: false,
         openWorldHint: false,
       },
       inputSchema: mcpInput({
@@ -417,12 +414,6 @@ function registerSession({
     'edit_symbols',
     {
       description: 'Verified edits with rollback',
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
       inputSchema: mcpInput({
         edits: z.array(z.object({
           file: z.string(),
@@ -460,7 +451,6 @@ function registerSession({
   if (!minimal) registerTool(
     'find_references',
     {
-      description: 'Find symbol references',
       annotations: readOnlyAnnotations,
       inputSchema: mcpInput({
         symbol: z.string(),

@@ -49,7 +49,7 @@ beforeAll(async () => {
 
 type Catalog = Awaited<ReturnType<Client['listTools']>>;
 const catalogTokens = (list: Catalog) => encode(JSON.stringify(list)).length;
-const fullBudget = 780;
+const fullBudget = 700;
 
 function expectedCompact(full: Catalog) {
   const projected = structuredClone(full);
@@ -57,12 +57,18 @@ function expectedCompact(full: Catalog) {
   const map = projected.tools.find(tool => tool.name === 'repo_map')!;
   expect(map.inputSchema.properties?.focus_files).toEqual({ type: 'array', items: { type: 'string' } });
   delete map.inputSchema.properties?.focus_files;
+  for (const tool of projected.tools) {
+    delete tool.description;
+    for (const property of Object.values(tool.inputSchema.properties ?? {})) {
+      if (property && typeof property === 'object' && 'minimum' in property) delete property.minimum;
+    }
+  }
   return projected;
 }
 
-it('advertises identical full catalogs within 780 o200k_base tokens', async () => {
+it('advertises byte-identical full catalogs within 700 o200k_base tokens', async () => {
   const list = await stdio.listTools();
-  expect(await http.listTools()).toEqual(list);
+  expect(JSON.stringify(await http.listTools())).toBe(JSON.stringify(list));
   expect(Object.fromEntries(list.tools.map(tool => [tool.name, tool.inputSchema.required ?? []]))).toEqual({
     run_compact: ['command'], fetch_chunk: ['artifact_id'], repo_map: [],
     symbol_outline: ['file'], read_symbol: ['file'], find_references: ['symbol'],
@@ -75,7 +81,7 @@ it('shrinks tools/list progressively and rejects hidden tools in each session', 
   const navigation = ['repo_map', 'symbol_outline', 'read_symbol'];
   const compact = ['run_compact', 'fetch_chunk', ...navigation, 'find_references'];
   const expected = {
-    full: [...compact, 'edit_symbol', 'edit_symbols'],
+    full: ['run_compact', 'fetch_chunk', ...navigation, 'edit_symbol', 'edit_symbols', 'find_references'],
     compact,
     minimal: navigation,
   };
@@ -94,7 +100,8 @@ it('shrinks tools/list progressively and rejects hidden tools in each session', 
         if (toolProfile === 'compact') expect(list).toEqual(expectedCompact(fullCatalogs.get(readOnly)!));
         const names = expected[toolProfile].filter(name =>
           !readOnly || !['run_compact', 'edit_symbol', 'edit_symbols'].includes(name));
-        expect(list.tools.map(tool => tool.name).sort()).toEqual(names.sort());
+        expect(list.tools.map(tool => tool.name)).toEqual(names);
+        if (toolProfile === 'compact') expect(catalogTokens(list)).toBeLessThanOrEqual(450);
         for (const name of expected.full.filter(name => !names.includes(name))) {
           const result = await client.callTool({ name, arguments: {} });
           expect(result.isError).toBe(true);
@@ -109,6 +116,7 @@ it('shrinks tools/list progressively and rejects hidden tools in each session', 
         }
         const read = await client.callTool({ name: 'read_symbol', arguments: { file, symbol } });
         expect(JSON.stringify(read.content)).toContain('return n * 2;');
+        expect(JSON.stringify(await client.listTools())).toBe(JSON.stringify(list));
       }
     } finally {
       await instance.close();
