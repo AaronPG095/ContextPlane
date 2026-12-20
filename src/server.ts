@@ -12,7 +12,7 @@ import {
   type ToolAnnotations,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { UnifiedContextEngine } from './engine/context-engine.js';
+import type { UnifiedContextEngine } from './engine/context-engine.js';
 import type { ArtifactStore } from './store/artifacts.js';
 import { newSessionId } from './store/ledger.js';
 import type { SymbolStore } from './store/symbols.js';
@@ -31,7 +31,6 @@ import { runVerifier } from './tools/verify-command.js';
 import { createWorkspaceSessions, type WorkspaceOptions, type WorkspaceSession } from './workspace-session.js';
 
 export interface GatekeeperServerOptions extends WorkspaceOptions {
-  unifiedContextEngine?: boolean;
   sessionId?: string;
   toolProfile?: 'full' | 'compact' | 'minimal' | 'batch';
 }
@@ -120,11 +119,10 @@ export function createGatekeeperServer(
   const { defaultWorkspace, openSession, close } = createWorkspaceSessions(options);
 
   const { toolProfile = 'full' } = options;
-  const contextEngine = UnifiedContextEngine.create({ enabled: options.unifiedContextEngine });
   const createSession = (readOnly = false, primary = false): McpServer => {
     const { workspace, attach, release } = openSession();
     const id = primary ? options.sessionId?.trim() || newSessionId() : randomUUID();
-    const session = registerSession(workspace, readOnly, id, toolProfile, contextEngine);
+    const session = registerSession(workspace, readOnly, id, toolProfile);
     const closeSession = attach(session.close.bind(session));
     session.close = primary ? close : closeSession;
     session.server.onclose = () => {
@@ -134,7 +132,7 @@ export function createGatekeeperServer(
   };
 
   return {
-    contextEngine,
+    contextEngine: defaultWorkspace.contextEngine,
     server: createSession(false, true),
     db: defaultWorkspace.db,
     artifactStore: defaultWorkspace.artifactStore,
@@ -150,7 +148,7 @@ const mcpInput = <T extends z.ZodRawShape>(shape: T) => z.object(shape).meta({ $
 function registerSession({
   listArtifactIds, readArtifact, rememberArtifact, getWorkspace, getArtifactWorkspace, track,
 }: WorkspaceSession, readOnly: boolean, sessionId: string,
-  profile: GatekeeperServerOptions['toolProfile'], engine: UnifiedContextEngine | undefined,
+  profile: GatekeeperServerOptions['toolProfile'],
 ): McpServer {
   const minimal = profile === 'minimal';
   const compact = profile === 'compact';
@@ -214,7 +212,8 @@ function registerSession({
         command,
         cwd: ws.rootDir,
         timeoutMs: timeout_ms,
-        engine,
+        engine: ws.contextEngine,
+        sessionId,
         delta,
         query,
       }, 'mcp');

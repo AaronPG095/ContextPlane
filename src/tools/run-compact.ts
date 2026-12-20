@@ -7,6 +7,7 @@ import { RESPONSE_CHAR_BUDGET } from './response-budget.js';
 
 export interface RunCompactInput {
   engine?: UnifiedContextEngine;
+  sessionId?: string;
   command: string;
   argv?: readonly string[];
   cwd?: string;
@@ -176,7 +177,8 @@ function saveCompactResult(
     const remaining = RESPONSE_CHAR_BUDGET - header.length - evidence.length;
     if (input.engine && compressed.rule === 'search' && result.exitCode === 0 &&
         chunk.returned_lines && !chunk.truncated && finalSummary.length + 1 <= remaining) {
-      finalSummary = input.engine.focusSearch(record.id, record.raw_lines, evidence, finalSummary);
+      finalSummary = input.engine.focusSearch(record.id, record.raw_lines, evidence, finalSummary,
+        input.sessionId && JSON.stringify([input.sessionId, result.command, focusQuery]));
     } else {
       if (finalSummary.length + 1 <= remaining) {
         finalSummary += '\n';

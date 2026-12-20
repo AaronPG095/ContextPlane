@@ -6,9 +6,12 @@ import { ArtifactStore } from './store/artifacts.js';
 import { getDefaultDbPath, openDatabase } from './store/db.js';
 import { SymbolStore } from './store/symbols.js';
 import { TelemetryStore } from './store/telemetry.js';
+import { UnifiedContextEngine } from './engine/context-engine.js';
+import { ReceiptStore } from './store/receipt-store.js';
 import { WorkingSetBus } from './store/working-set-bus.js';
 
 export interface WorkspaceOptions {
+  unifiedContextEngine?: boolean;
   rootDir?: string;
   dbPath?: string;
   indexTtlMs?: number;
@@ -17,6 +20,7 @@ export interface WorkspaceOptions {
 }
 
 interface WorkspaceContext {
+  readonly contextEngine: UnifiedContextEngine | undefined;
   readonly workingSetBus: WorkingSetBus;
   rootDir: string;
   db: DatabaseSync;
@@ -71,6 +75,8 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     }
     return {
       rootDir: wsRoot,
+      contextEngine: options.unifiedContextEngine === false ? undefined
+        : UnifiedContextEngine.create({ receipts: new ReceiptStore(wsDb) }),
       workingSetBus: new WorkingSetBus(),
       db: wsDb,
       artifactStore: wsArtifactStore,
@@ -200,6 +206,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
           try {
             await ctx.index.close();
           } finally {
+            ctx.contextEngine?.dispose();
             ctx.db.close();
           }
         }));
@@ -228,6 +235,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     try {
       await defaultCtx.index.close();
     } finally {
+      defaultCtx.contextEngine?.dispose();
       workspaces.clear();
       knownWorkspaces.clear();
       artifactOwners.clear();

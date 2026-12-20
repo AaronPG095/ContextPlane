@@ -1,5 +1,8 @@
 import { createGatekeeperServer } from '../src/server.js';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import * as runner from '../src/compress/runner.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +19,43 @@ const item: ContextCandidate = {
 };
 const updated = { ...item, revision: 2, text: '// value\nconst value = 2;' };
 const create = () => UnifiedContextEngine.create({ enabled: true })!;
+
+test('live MCP searches reuse exact receipts across restarts only for the same session', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'live-'));
+  const remember = vi.spyOn(ReceiptStore.prototype, 'remember');
+  const command = 'rg value';
+  const run = vi.spyOn(runner, 'runCommand').mockResolvedValue({
+    command, cwd: dir, exitCode: 0, durationMs: 1,
+    lines: [{ stream: 'stdout', text: 'value.ts:1:const value = 1;' }],
+  });
+  const search = async (sessionId: string) => {
+    const instance = createGatekeeperServer({ rootDir: dir, dbPath: join(dir, 'live.db'), sessionId });
+    const client = new Client({ name: 'live-test', version: '1' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    try {
+      await instance.server.connect(a);
+      await client.connect(b);
+      remember.mockClear();
+      const response = await client.callTool({ name: 'run_compact', arguments: { command, query: 'value' } });
+      expect(response.isError).toBeFalsy();
+      expect(JSON.stringify(response.content)).toContain('const value');
+      expect(remember).toHaveBeenCalled();
+      return remember.mock.results.map(result => result.value);
+    } finally {
+      await client.close();
+      await instance.close();
+    }
+  };
+  try {
+    expect(await search('a')).toEqual([false, false]);
+    expect(await search('a')).toEqual([true, true]);
+    expect(await search('b')).toEqual([false, false]);
+  } finally {
+    run.mockRestore();
+    remember.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('accepted swarm receipts survive restart and cut serialized handoff tokens by at least 30%', () => {
   const dir = mkdtempSync(join(tmpdir(), 'swarm-'));
