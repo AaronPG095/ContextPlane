@@ -85,6 +85,8 @@ npm run build
 
 Run `npm run ratchet` to check the v5.0 baseline in `benchmarks/baseline-v5.json`. Every search mode must pass at least three tuning and three held-out cases. Each replay policy must pass at least three held-out cases, and `tools/list` must stay below 900 `o200k_base` tokens. A failed check exits with a nonzero status.
 
+The ratchet also runs `npm run eval:sessions`. It replays eight source excerpts in cold, warm, reopened SQLite, edit and multi-agent sessions. Each turn must deliver the expected evidence and stay within its token budget. Costs count the complete serialized engine delivery, including receipts and delta metadata, against sending full evidence every turn. MCP discovery and requests are outside this engine benchmark.
+
 Run `npm run bench` after building to exercise the MCP server over stdio. The gate checks that `tools/list` stays under 900 `o200k_base` tokens, preserves diagnostics and exact evidence, and cuts token counts by at least 60% on the failure fixture and 40% on the noisy query and long-line fixtures, including follow-up requests and responses.
 It also checks for at least 40% lower peak Node RSS on a 64 MiB mixed-stream command capture, comparing bounded capture with in-memory buffering in separate processes.
 

@@ -57,7 +57,7 @@ All ten phases are complete. Default adoption depends on benchmark results.
 ## Era 9 — Federated Workspace Intelligence (v8.1 → v9.0)
 
 ### Milestone 1 — Measurement, Stability & Warm Continuity (v8.1–v8.3)
-- [ ] **Phase 1 (v8.1) — Session Evaluation & Ratchet:** Expand task evals to >= 40 realistic scenarios (cold, warm, reopened, edit, multi-agent) with multi-turn ratchet gates.
+- [x] **Phase 1 (v8.1) — Session Evaluation & Ratchet:** Expand task evals to >= 40 realistic scenarios (cold, warm, reopened, edit, multi-agent) with multi-turn ratchet gates.
 - [ ] **Phase 2 (v8.2) — Cache-Stable Discovery:** Compress and stabilize discovery prefixes (full <= 700 tokens, compact <= 450 tokens).
 - [ ] **Phase 3 (v8.3) — Persistent Live Continuity:** Wire persistent SQLite receipts into warm/reopened live MCP sessions.
 

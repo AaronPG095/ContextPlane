@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era9 Phase1 Session Evaluation and Ratchet
 ticket: local://CGK:CGK-Plan-Era9-Phase1-Session-Evaluation-and-Ratchet-2026-12
-status: planned
+status: in-progress
 priority: 
 state: 
 due: 
@@ -11,6 +11,9 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era9-Phase1-Session-Evaluation-and-Ratchet-2026-12
 agent: Codex
+branch: feat/v8.1-session-eval-ratchet
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-20
 ---
 # Era9 Phase1 Session Evaluation and Ratchet
 
@@ -28,11 +31,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: At least 40 multi-turn scenarios across five modes pass exact o200k_base gates and regression tests on v8.1.0.
+- [x] AC1: At least 40 multi-turn scenarios across five modes pass exact o200k_base gates and regression tests on v8.1.0. verified: Typecheck and 3 task-eval tests passed. eval:sessions and ratchet passed 40 scenarios over 120 turns, 56840 of 84465 o200k_base tokens.
 
 ## Steps
 
-- [ ] Implement session evaluation, wire ratchet, update release metadata and run requested verification (AC1)
+- [x] Implement session evaluation, wire ratchet, update release metadata and run requested verification (AC1) verified: Typecheck and 3 task-eval tests passed. eval:sessions and ratchet passed 40 scenarios over 120 turns, 56840 of 84465 o200k_base tokens.
 
 ## Risks
 
