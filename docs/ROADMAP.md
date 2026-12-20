@@ -58,7 +58,7 @@ All ten phases are complete. Default adoption depends on benchmark results.
 
 ### Milestone 1 — Measurement, Stability & Warm Continuity (v8.1–v8.3)
 - [x] **Phase 1 (v8.1) — Session Evaluation & Ratchet:** Expand task evals to >= 40 realistic scenarios (cold, warm, reopened, edit, multi-agent) with multi-turn ratchet gates.
-- [ ] **Phase 2 (v8.2) — Cache-Stable Discovery:** Compress and stabilize discovery prefixes (full <= 700 tokens, compact <= 450 tokens).
+- [x] **Phase 2 (v8.2) — Cache-Stable Discovery:** Compress and stabilize discovery prefixes (full <= 700 tokens, compact <= 450 tokens).
 - [ ] **Phase 3 (v8.3) — Persistent Live Continuity:** Wire persistent SQLite receipts into warm/reopened live MCP sessions.
 
 ### Milestone 2 — Incremental Workspace & Bounded Precision (v8.4–v8.7)

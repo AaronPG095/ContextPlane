@@ -84,7 +84,11 @@ describe('MCP stdio server & CLI proxy E2E', () => {
 
     for (const { name, annotations } of tools) {
       const readOnly = name !== 'run_compact' && name !== 'edit_symbol' && name !== 'edit_symbols';
-      expect(annotations, name).toMatchObject({
+      // Apply MCP defaults for omitted hints before checking effective behavior.
+      expect({
+        readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true,
+        ...annotations,
+      }, name).toMatchObject({
         readOnlyHint: readOnly,
         openWorldHint: name === 'run_compact' || name === 'edit_symbols',
         ...(readOnly ? {} : {
