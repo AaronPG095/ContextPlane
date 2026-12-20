@@ -1,0 +1,57 @@
+---
+title: Plan - process: Canonical Roadmap Migration
+ticket: local://CGK:CGK-Plan-Canonical-Roadmap-Migration-2026-12
+status: planned
+priority: 
+state: 
+due: 
+appetite: S
+version: 
+impact: 
+dependsOn: 
+devTicketKey: CGK:CGK-Plan-Canonical-Roadmap-Migration-2026-12
+agent: Gemini
+---
+# Canonical Roadmap Migration
+
+## Summary
+
+Migrate ContextPlane's `docs/ROADMAP.md` to the canonical v2 schema enforced by `AI-Dev-Workflow`, archive Eras 1–8 into `docs/archive/ROADMAP-ARCHIVE.md` without losing history, align `versioning` metadata (`currentVersion: 8.3.0`, `activeTrain: 8.4.0`, `enabled: false`), and enable `roadmap.lint: "strict"`.
+
+## Context
+
+- `origin/main` already shipped Era 9 Phases 1–3 (`v8.1` #119, `v8.2` #120, `v8.3` #121).
+- Previous `docs/ROADMAP.md` had no `## Active Milestone` heading, so `adw roadmap status` and `checkRoadmapPlanSynced()` silently skipped it.
+- Depends on `AI-Dev-Workflow#161` for `lintRoadmap()` and `reusable-plan-check.yml@main` enforcement.
+
+## Open questions
+
+None
+
+## Acceptance criteria
+
+- [ ] AC1: `docs/archive/ROADMAP-ARCHIVE.md` preserves Eras 1–8 verbatim with adjusted relative links (`../`).
+- [ ] AC2: `docs/ROADMAP.md` follows canonical v2 (`v8.4–v8.7` active, `v8.8–v9.0` upcoming, `v8.1–v8.3` and `v7.1–v8.0` recently shipped, pending npm releases in backlog, principles preserved) and passes `adw roadmap lint --strict` with 0 warnings.
+- [ ] AC3: `scripts/ticket.config.json` sets `roadmap.lint: "strict"` and updates `versioning` metadata (`enabled: false`, `8.3.0`/`8.4.0`).
+
+## Steps
+
+- [ ] Archive Eras 1–8 into `docs/archive/ROADMAP-ARCHIVE.md` (AC1)
+- [ ] Rewrite `docs/ROADMAP.md` to canonical v2 and update `scripts/ticket.config.json` (AC2, AC3)
+- [ ] Validate with `adw roadmap lint --strict`, independent review, and `adw check` (AC1, AC2, AC3)
+
+## Risks
+
+- Relative links in archived tables could break when moved one directory deeper. Mitigated by rewriting `architecture/` and `plans/` links to `../architecture/` and `../plans/`.
+
+## Out of scope
+
+- Reconciling the historical unarchived plans in `docs/plans/` (tracked in Backlog).
+
+## Notes
+
+Aaron approved the full 6-PR plan and defaults in chat: "Go." Depends on `AI-Dev-Workflow#161`.
+
+## Progress log
+
+<!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
