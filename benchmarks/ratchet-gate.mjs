@@ -49,3 +49,7 @@ for (const row of benchmark('policy-replay', 'policy', Object.keys(RETRIEVAL_POL
   check(`${row.policy} held-out`, row.heldOutPassed, minHeldOutPassed);
 }
 check('tools/list tokens', await toolsListTokens(), maxToolsListTokens, true);
+
+const sessions = JSON.parse(execFileSync(process.execPath,
+  ['--import', 'tsx', 'benchmarks/session-eval.mjs'], { encoding: 'utf8' }));
+check('multi-turn sessions', sessions.results.length, 40);
