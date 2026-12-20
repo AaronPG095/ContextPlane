@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { assembleTaskPacket, type TaskCandidate, type TaskType } from '../budget/allocator.js';
 import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/handoff.js';
 import { deliverWithDeltaFallback, rememberHandoff } from '../evidence/delta.js';
@@ -51,9 +51,10 @@ export class UnifiedContextEngine {
   }
 
   /** Prefer focused matches to a broad search preview. Raw lines stay in the artifact. */
-  focusSearch(artifact: string, lines: number, matches: string, preview: string): string {
-    const agent = randomUUID();
-    const base = { source: artifact, revision: 1, startLine: 1, endLine: lines, policyName: 'lexical_tight' } as const;
+  focusSearch(artifact: string, lines: number, matches: string, preview: string, searchKey?: string): string {
+    // Artifact IDs change on every run. Keep raw commands and queries out of receipt keys.
+    const agent = searchKey ? 'search-' + createHash('sha256').update(searchKey).digest('hex') : randomUUID();
+    const base = { source: searchKey ? agent : artifact, revision: 1, startLine: 1, endLine: lines, policyName: 'lexical_tight' } as const;
     try {
       const packet = this.assemble(agent, 'lookup', [
         { ...base, id: 'matches', kind: 'definition', text: matches },
@@ -65,7 +66,8 @@ export class UnifiedContextEngine {
       }
       return preview + '\n' + matches;
     } finally {
-      this.resetSession(agent);
+      if (searchKey) this.releaseSession(agent);
+      else this.resetSession(agent);
     }
   }
 
@@ -147,8 +149,16 @@ export class UnifiedContextEngine {
     return deliveries;
   }
 
+  dispose(): void {
+    for (const agent of this.sessions.keys()) this.releaseSession(agent);
+  }
+
   resetSession(agent: string): void {
     this.receipts?.clear(agent);
+    this.releaseSession(agent);
+  }
+
+  private releaseSession(agent: string): void {
     const session = this.sessions.get(agent);
     if (session) clearSessionManifest(session.id);
     this.sessions.delete(agent);
