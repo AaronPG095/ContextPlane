@@ -69,12 +69,15 @@
   },
   "versioning": {
     "enabled": false,
-    "currentVersion": "1.0.0",
-    "activeTrain": "1.1.0",
+    "currentVersion": "8.3.0",
+    "activeTrain": "8.4.0",
     "roadmapPath": "docs/ROADMAP.md",
     "changelogPath": "CHANGELOG.md",
     "tagPrefix": "v",
     "requireVersionOnPlans": false
+  },
+  "roadmap": {
+    "lint": "strict"
   },
   "noPlan": {
     "maxChangedLines": 40,
