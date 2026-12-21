@@ -73,10 +73,11 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     } catch {
       // Ignore metadata write failure.
     }
+    const contextEngine = options.unifiedContextEngine === false ? undefined
+      : UnifiedContextEngine.create({ receipts: new ReceiptStore(wsDb) });
     return {
       rootDir: wsRoot,
-      contextEngine: options.unifiedContextEngine === false ? undefined
-        : UnifiedContextEngine.create({ receipts: new ReceiptStore(wsDb) }),
+      contextEngine,
       workingSetBus: new WorkingSetBus(),
       db: wsDb,
       artifactStore: wsArtifactStore,
@@ -84,7 +85,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
       telemetryStore: wsTelemetryStore,
       index: new WorkspaceIndex(wsSymbolStore, wsRoot, indexTtlMs,
         options.watch && wsDbPath !== ':memory:' && !wsDbPath.startsWith('file::memory:')
-          ? resolve(wsDbPath) : undefined),
+          ? resolve(wsDbPath) : undefined, contextEngine),
     };
   };
 
