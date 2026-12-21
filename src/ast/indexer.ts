@@ -170,7 +170,7 @@ async function refreshIndex(
   const seenPaths = new Set<string>();
   const parsers = cachedParsers ?? new Map<SupportedLang, Parser>();
   const files: UpsertFileIndexInput[] = [];
-  const mtimes: Array<{ relPath: string; mtimeMs: number }> = [];
+  const mtimes: Array<{ relPath: string; mtimeMs: number; statKey: string }> = [];
   const cacheKeys = new Map<SupportedLang, ((path: string) => string | undefined) | undefined>();
   let skipped = 0;
 
@@ -187,17 +187,25 @@ async function refreshIndex(
     for (const { relPath, lang } of paths) {
       seenPaths.add(relPath);
       const fullPath = join(rootDir, relPath);
-      const mtimeMs = Math.trunc(statSync(fullPath).mtimeMs);
+      const stat = statSync(fullPath, { bigint: true });
+      const mtimeMs = Number(stat.mtimeMs);
+      const statKey = [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
       const existing = store.getFileMeta(relPath);
-      const raw = readFileSync(fullPath);
-      const sha256 = createHash('sha256').update(raw).digest('hex');
       if (!cacheKeys.has(lang)) {
         cacheKeys.set(lang, languageIndexAdapterFor(lang)?.createCacheKey?.(rootDir));
       }
       const cacheKey = cacheKeys.get(lang)?.(relPath);
-      if (!scipOnly.has(relPath) && existing?.ast_version === AST_INDEX_VERSION && existing.sha256 === sha256 &&
-        (existing.binding_import_path ?? undefined) === cacheKey) {
-        if (existing.mtime_ms !== mtimeMs) mtimes.push({ relPath, mtimeMs });
+      const reusable = !scipOnly.has(relPath) && existing?.ast_version === AST_INDEX_VERSION &&
+        (existing.binding_import_path ?? undefined) === cacheKey;
+      // Explicit refresh and watcher events must verify bytes even with preserved timestamps.
+      if (prune && !subtree && reusable && existing.stat_key === statKey) {
+        skipped += 1;
+        continue;
+      }
+      const raw = readFileSync(fullPath);
+      const sha256 = createHash('sha256').update(raw).digest('hex');
+      if (reusable && existing.sha256 === sha256) {
+        if (existing.stat_key !== statKey || existing.mtime_ms !== mtimeMs) mtimes.push({ relPath, mtimeMs, statKey });
         skipped += 1;
         continue;
       }
@@ -224,6 +232,7 @@ async function refreshIndex(
         lang,
         sha256,
         mtimeMs,
+        statKey,
         lineCount: extracted.lineCount,
         symbols: extracted.symbols,
         refs: extracted.refs,

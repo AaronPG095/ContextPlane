@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads';
 
 type WatchReply =
   | { type: 'ready' }
+  | { type: 'changed'; files: string[] }
   | { type: 'fatal'; message: string }
   | { type: 'refreshed'; id: number; error?: string };
 
@@ -14,9 +15,9 @@ export class WorkspaceWatcher {
   private nextId = 0;
   private stopped = false;
 
-  constructor(rootDir: string, dbPath: string) {
+  constructor(rootDir: string, dbPath: string, invalidate?: (files: string[]) => void) {
     this.worker = new Worker(new URL('./watcher-worker.js', import.meta.url), {
-      workerData: { rootDir, dbPath },
+      workerData: { rootDir, dbPath, notifyChanges: !!invalidate },
       execArgv: process.execArgv.filter((arg, index, args) =>
         !arg.startsWith('--input-type') && args[index - 1] !== '--input-type'),
     });
@@ -35,6 +36,14 @@ export class WorkspaceWatcher {
       this.worker.once('exit', () => fail('Workspace watcher stopped.'));
       this.worker.on('message', (reply: WatchReply) => {
         switch (reply.type) {
+          case 'changed':
+            try {
+              invalidate?.(reply.files);
+            } catch (error) {
+              void this.close();
+              fail(String(error));
+            }
+            break;
           case 'ready':
             resolve();
             break;

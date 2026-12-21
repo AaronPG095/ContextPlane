@@ -13,6 +13,9 @@ const port = parentPort!;
 const { rootDir, dbPath } = workerData as { rootDir: string; dbPath: string };
 const db = openDatabase(dbPath);
 const store = new SymbolStore(db);
+if (workerData.notifyChanges) {
+  store.onIndexChange = files => port.postMessage({ type: 'changed', files });
+}
 const parsers = new Map<SupportedLang, Parser>();
 const pending = new Map<string, { timer: NodeJS.Timeout; renamed: boolean }>();
 let queue = Promise.resolve();

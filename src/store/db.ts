@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS files (
   lang TEXT NOT NULL,
   sha256 TEXT NOT NULL,
   mtime_ms INTEGER NOT NULL,
+  stat_key TEXT,
   line_count INTEGER NOT NULL,
   indexed_at INTEGER NOT NULL,
   ast_version INTEGER NOT NULL DEFAULT 0,
@@ -336,6 +337,9 @@ export function openDatabase(dbPath: string = getDefaultDbPath()): DatabaseSync 
       db.exec('ALTER TABLE tool_events ADD COLUMN session_id TEXT;');
     }
     db.exec('CREATE INDEX IF NOT EXISTS idx_tool_events_session ON tool_events(session_id, created_at) WHERE session_id IS NOT NULL;');
+    if (!hasColumn('files', 'stat_key')) {
+      db.exec('ALTER TABLE files ADD COLUMN stat_key TEXT;');
+    }
     if (!hasColumn('files', 'ast_version')) {
       db.exec('ALTER TABLE files ADD COLUMN ast_version INTEGER NOT NULL DEFAULT 0;');
     }

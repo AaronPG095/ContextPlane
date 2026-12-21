@@ -76,8 +76,11 @@ export class UnifiedContextEngine {
   }
 
   invalidate(file: string): string[] {
-    this.journal.invalidateWithDependents(normalizeRelPath(file));
-    const dirty = new Set(this.journal.getDirtyFiles());
+    return this.invalidateFiles([file]);
+  }
+
+  invalidateFiles(files: string[]): string[] {
+    const dirty = new Set(this.journal.invalidateMany(files.map(normalizeRelPath)));
     for (const source of dirty) this.receipts?.invalidate(source);
     for (const { latest } of this.sessions.values()) {
       for (const [key, snapshot] of latest) {

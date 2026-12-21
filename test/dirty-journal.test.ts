@@ -1,5 +1,88 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { WorkspaceIndex } from "../src/ast/workspace-index.js";
+import { UnifiedContextEngine } from "../src/engine/context-engine.js";
+import { openDatabase } from "../src/store/db.js";
+import { ReceiptStore } from "../src/store/receipt-store.js";
+import { SymbolStore } from "../src/store/symbols.js";
 import { DirtyJournal } from "../src/index/dirty-journal.js";
+
+vi.mock("node:fs", async importOriginal => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, readFileSync: vi.fn(fs.readFileSync) };
+});
+
+describe("workspace journal", () => {
+  let root: string;
+  let db: ReturnType<typeof openDatabase>;
+  let index: WorkspaceIndex;
+  let receipts: ReceiptStore;
+
+  function open() {
+    db = openDatabase(join(root, "index.db"));
+    receipts = new ReceiptStore(db);
+    const engine = UnifiedContextEngine.create({ receipts })!;
+    index = new WorkspaceIndex(new SymbolStore(db), root, 0, undefined, engine);
+  }
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), "cgk-journal-"));
+    writeFileSync(join(root, "base.ts"), "export function base() { return 1; }");
+    writeFileSync(join(root, "lib.ts"), "import { base } from './base'; export function lib() { return base(); }");
+    writeFileSync(join(root, "app.ts"), "import { lib } from './lib'; export function app() { return lib(); }");
+    writeFileSync(join(root, "init.ts"), "import './base';");
+    writeFileSync(join(root, "other.ts"), "export function other() {}");
+    open();
+    await index.ensureIndexed();
+    await index.close();
+    db.close();
+    open();
+  });
+
+  afterEach(async () => {
+    await index.close();
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it("skips unchanged source reads and invalidations after reopening the database", async () => {
+    const invalidate = vi.spyOn(receipts, "invalidate");
+    vi.mocked(readFileSync).mockClear();
+    await index.ensureIndexed();
+    expect(vi.mocked(readFileSync).mock.calls.filter(([file]) => String(file).endsWith(".ts"))).toEqual([]);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("retries receipt invalidation after a committed refresh fails", async () => {
+    const invalidate = vi.spyOn(receipts, "invalidate").mockImplementationOnce(() => {
+      throw new Error("receipt write failed");
+    });
+    writeFileSync(join(root, "other.ts"), "export function other() { return 2; }");
+    await expect(index.ensureIndexed()).rejects.toThrow("receipt write failed");
+    await index.ensureIndexed();
+    expect(invalidate.mock.calls).toEqual([["other.ts"], ["other.ts"]]);
+  });
+
+  it("invalidates only changed files and transitive callers, including on deletion", async () => {
+    const invalidate = vi.spyOn(receipts, "invalidate");
+    writeFileSync(join(root, "base.ts"), "export function base() { return 123; }");
+    await index.ensureIndexed();
+    expect(invalidate.mock.calls.flat().sort()).toEqual(["app.ts", "base.ts", "init.ts", "lib.ts"]);
+
+    invalidate.mockClear();
+    writeFileSync(join(root, "other.ts"), "export function other() { return 2; }");
+    await index.refreshFile("other.ts");
+    expect(invalidate.mock.calls).toEqual([["other.ts"]]);
+
+    invalidate.mockClear();
+    unlinkSync(join(root, "base.ts"));
+    await index.ensureIndexed();
+    expect(invalidate.mock.calls.flat().sort()).toEqual(["app.ts", "base.ts", "init.ts", "lib.ts"]);
+  });
+});
 
 describe("DirtyJournal", () => {
   it("deduplicates changes and returns independent snapshots", () => {

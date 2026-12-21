@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era9 Phase4 Incremental Workspace Indexing
 ticket: local://CGK:CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12
-status: planned
+status: in-progress
 priority: medium
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12
 agent: Codex
+branch: feat/v8.4-incremental-workspace-indexing
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-21
+reviewedBy: Codex
+reviewVerdict: pass
+reviewSession: /root/review
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: 30953a3a350eeebc08af6c6f21ce8add4d54416626e2b0e8e44782fbec504984
 ---
 # Era9 Phase4 Incremental Workspace Indexing
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Warm starts skip unchanged files and invalidate only dirty files and transitive dependents. Release metadata and roadmap reflect 8.4.0.
+- [x] AC1: Warm starts skip unchanged files and invalidate only dirty files and transitive dependents. Release metadata and roadmap reflect 8.4.0. verified: Typecheck and build passed. Vitest passed 18 focused tests and 27 AST, consistency, store and watcher tests.
 
 ## Steps
 
-- [ ] Wire journal lifecycle, add regression tests, update release metadata and verify typecheck and both focused suites (AC1)
+- [x] Wire journal lifecycle, add regression tests, update release metadata and verify typecheck and both focused suites (AC1) verified: Typecheck and build passed. Vitest passed 18 focused tests and 27 AST, consistency, store and watcher tests.
 
 ## Risks
 
@@ -49,3 +58,5 @@ Publishing the package.
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-21 09:31 UTC, Codex (review: pass): Independent review passed after watcher recovery fix. Typecheck, build, 19 focused tests and watcher failure smoke passed. [reviewer: /root/review]
+- 2026-12-21 09:32 UTC, Codex (handoff): Done: Phase 4 implemented and independently reviewed. Typecheck, build, 19 focused tests, 27 adjacent tests and watcher retry smoke passed.; Next: Resolve wider suite failures before shipping. Reruns reproduced telemetry, task evaluation and large-output memory failures.; Open: none; Tree: 15 dirty file(s)

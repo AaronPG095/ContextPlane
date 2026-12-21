@@ -18,16 +18,20 @@ export class DirtyJournal<T = unknown> {
     files.add(file);
   }
 
-  invalidateWithDependents(path: string): void {
+  invalidateWithDependents(path: string): string[] {
+    return this.invalidateMany([path]);
+  }
+
+  invalidateMany(paths: Iterable<string>, lookup?: (file: string) => Iterable<string>): string[] {
     // Set iteration visits newly added paths once, even in cycles. A previously
     // dirty file may have freshly indexed dependents, so start fresh each time.
-    const affected = new Set([path]);
+    const affected = new Set(paths);
     for (const file of affected) {
       this.markDirty(file);
-      for (const dependent of this.dependents.get(file) ?? []) {
-        affected.add(dependent);
-      }
+      for (const dependent of this.dependents.get(file) ?? []) affected.add(dependent);
+      for (const dependent of lookup?.(file) ?? []) affected.add(dependent);
     }
+    return [...affected];
   }
 
   getDirtyFiles(): string[] {

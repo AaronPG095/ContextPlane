@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { DirtyJournal } from '../index/dirty-journal.js';
 import {
-  bindingResolverFor, type BindingFile, type BindingMetadata, type BindingResolver, type BindingTarget, type DeclarationSpan,
+  bindingResolverFor, resolveIndexImports, type BindingFile, type BindingMetadata, type BindingResolver, type BindingTarget, type DeclarationSpan,
 } from '../ast/binding-resolver.js';
 import { isTypeScript, type TypeScriptExports, type TypeScriptTarget } from '../ast/typescript-bindings.js';
 import { buildSafeFtsQuery } from './artifacts.js';
@@ -21,6 +22,7 @@ export interface FileRecord {
   lang: string;
   sha256: string;
   mtime_ms: number;
+  stat_key?: string | null;
   line_count: number;
   indexed_at: number;
   ast_version: number;
@@ -85,6 +87,7 @@ export interface UpsertFileIndexInput {
   lang: string;
   sha256: string;
   mtimeMs: number;
+  statKey?: string;
   lineCount: number;
   symbols: SymbolInput[];
   refs: SymbolRefInput[];
@@ -95,7 +98,7 @@ export interface UpsertFileIndexInput {
 interface IndexChanges {
   history?: ReturnType<typeof historyDelta>;
   files?: UpsertFileIndexInput[];
-  mtimes?: Array<{ relPath: string; mtimeMs: number }>;
+  mtimes?: Array<{ relPath: string; mtimeMs: number; statKey?: string }>;
   seenPaths?: Set<string>;
   subtree?: string;
   scip?: ScipSnapshot;
@@ -188,8 +191,28 @@ export class SymbolStore {
     return this.writeSnapshot(changes, expectedGeneration);
   }
 
+  onIndexChange?: (files: string[]) => void;
+
+  private affectedFiles(paths: string[]): string[] {
+    const files = this.indexedModules();
+    if (files.length === 0) return paths;
+    const journal = new DirtyJournal();
+    for (const [index, target] of resolveIndexImports(files)) {
+      journal.recordDependency(files[index].rel_path, target);
+    }
+    const refs = this.db.prepare(`
+      SELECT DISTINCT caller.rel_path
+      FROM files target JOIN symbols s ON s.file_id = target.id
+      JOIN effective_symbol_refs r ON r.target_symbol_id = s.id
+      JOIN files caller ON caller.id = r.file_id
+      WHERE target.rel_path = ? AND caller.id <> target.id
+    `);
+    return journal.invalidateMany(paths, path => refs.all(path).map(row => String(row.rel_path)));
+  }
+
   private writeSnapshot(changes: SnapshotChanges, expected?: number): number {
-    return withTransaction(this.db, 'write', () => {
+    const affected = new Set<string>();
+    const result = withTransaction(this.db, 'write', () => {
       const generation = this.getGeneration();
       if (expected !== undefined && generation !== expected) {
         if ('definitions' in changes) return 0;
@@ -204,14 +227,19 @@ export class SymbolStore {
 
       const { files = [], mtimes = [], seenPaths, subtree, scip } = changes;
       if (changes.history) writeHistory(this.db, changes.history);
-      for (const file of files) this.writeFileIndex(file);
-      for (const { relPath, mtimeMs } of mtimes) {
-        this.db.prepare('UPDATE files SET mtime_ms = ?, indexed_at = ? WHERE rel_path = ?')
-          .run(mtimeMs, Date.now(), normalizeRelPath(relPath));
-      }
       const deleted = seenPaths
         ? this.listFilePaths(subtree).filter((path) => !seenPaths.has(path))
         : [];
+      // Capture callers before edits or deletions remove their binding targets.
+      const changed = this.onIndexChange ? files.map(file => file.relPath).concat(deleted) : [];
+      if (changed.length) {
+        for (const path of this.affectedFiles(changed)) affected.add(path);
+      }
+      for (const file of files) this.writeFileIndex(file);
+      for (const { relPath, mtimeMs, statKey } of mtimes) {
+        this.db.prepare('UPDATE files SET mtime_ms = ?, stat_key = ?, indexed_at = ? WHERE rel_path = ?')
+          .run(mtimeMs, statKey ?? null, Date.now(), normalizeRelPath(relPath));
+      }
       if (deleted.length > 0) {
         const remove = this.db.prepare('DELETE FROM files WHERE rel_path = ?');
         for (const path of deleted) remove.run(path);
@@ -223,6 +251,11 @@ export class SymbolStore {
         `);
         this.resolveBindings();
         if (scip) writeScipSnapshot(this.db, scip, AST_INDEX_VERSION);
+        // A new module can also resolve previously unbound imports.
+        const rebuiltAll = !subtree && files.length === seenPaths?.size;
+        if (changed.length && files.length && !rebuiltAll) {
+          for (const path of this.affectedFiles(changed)) affected.add(path);
+        }
         this.finishSnapshot(generation);
       } else if (mtimes.length || changes.history) {
         this.db.prepare("UPDATE meta SET value = ? WHERE key = 'ast_generation'")
@@ -230,6 +263,8 @@ export class SymbolStore {
       }
       return deleted.length;
     });
+    if (affected.size) this.onIndexChange?.([...affected]);
+    return result;
   }
 
   listScipOnlyFiles(): Array<{ rel_path: string; sha256: string }> {
@@ -304,12 +339,13 @@ export class SymbolStore {
     const now = Date.now();
 
     const upsertFile = this.db.prepare(`
-      INSERT INTO files (rel_path, lang, sha256, mtime_ms, line_count, indexed_at, ast_version, ts_exports)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO files (rel_path, lang, sha256, mtime_ms, line_count, indexed_at, ast_version, ts_exports, stat_key)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(rel_path) DO UPDATE SET
         lang = excluded.lang,
         sha256 = excluded.sha256,
         mtime_ms = excluded.mtime_ms,
+        stat_key = excluded.stat_key,
         line_count = excluded.line_count,
         indexed_at = excluded.indexed_at,
         ast_version = excluded.ast_version,
@@ -341,6 +377,7 @@ export class SymbolStore {
       now,
       AST_INDEX_VERSION,
       JSON.stringify(input.bindings ?? input.tsExports) ?? null,
+      input.statKey ?? null,
     ) as { id: number };
     const fileId = fileRow.id;
     if (input.lang === 'markdown') writeMemory(this.db, fileId, relPath, input.markdown ?? '');
@@ -463,12 +500,16 @@ export class SymbolStore {
     return this.readSnapshot(() => this.queryRepoMapEntries(pathPrefix));
   }
 
+  private indexedModules(): RepoMapGraph['files'] {
+    return this.db.prepare(`
+      SELECT id, rel_path, lang, line_count, json_extract(ts_exports, '$.imports') AS imports
+      FROM files ORDER BY rel_path
+    `).all() as RepoMapGraph['files'];
+  }
+
   getRepoMapGraph(): RepoMapGraph {
     return this.readSnapshot(() => ({
-      files: this.db.prepare(`
-        SELECT id, rel_path, lang, line_count, json_extract(ts_exports, '$.imports') AS imports
-        FROM files ORDER BY rel_path
-      `).all() as RepoMapGraph['files'],
+      files: this.indexedModules(),
       symbols: this.db.prepare(`
         SELECT s.id, s.file_id, s.name, s.kind, s.is_exported, s.parent_id
         FROM symbols s JOIN files f ON f.id = s.file_id
