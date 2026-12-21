@@ -1,48 +1,50 @@
 ---
 title: Plan - Feature: Era9 Phase4 Incremental Workspace Indexing
-ticket:
-status: draft
-priority: 
+ticket: local://CGK:CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12
+status: planned
+priority: medium
 state: 
 due: 
-appetite: 
+appetite: M
 version: 8.4.0
 impact: minor
 dependsOn: 
+devTicketKey: CGK:CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12
+agent: Codex
 ---
 # Era9 Phase4 Incremental Workspace Indexing
 
 ## Summary
 
-<2-3 sentences: what changes and why.>
+Reuse unchanged workspace index entries across warm starts. Invalidate dirty files and their transitive dependents.
 
 ## Context
 
-<Compacted research: relevant files with path:line, current behaviour, constraints, and alternatives considered & rejected.>
+Integrate src/index/dirty-journal.ts with workspace-index and context-engine.
 
 ## Open questions
 
-<Unresolved assumptions or `- [ ] Question?` items to resolve before `start`; write `None` when clear.>
+None
 
 ## Acceptance criteria
 
-- [ ] AC1: <Observable outcome>
+- [ ] AC1: Warm starts skip unchanged files and invalidate only dirty files and transitive dependents. Release metadata and roadmap reflect 8.4.0.
 
 ## Steps
 
-- [ ] <Step> (AC1)
+- [ ] Wire journal lifecycle, add regression tests, update release metadata and verify typecheck and both focused suites (AC1)
 
 ## Risks
 
-<Pre-mortem: Assume this shipped and broke in production a week later — what failed, and what test/guardrail mitigates it?>
+Test stale dependents and unnecessary reindexing with an unrelated file.
 
 ## Out of scope
 
-<What this plan deliberately does not do.>
+Publishing the package.
 
 ## Notes
 
-<Discoveries and decisions during implementation, including Aaron's plan approval.>
+> Approved.
 
 ## Progress log
 
