@@ -10,6 +10,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 ## Active Milestone
 
 ### v8.4–v8.7 — Incremental Workspace & Bounded Precision (Era 9 Milestone 2)
+- [x] ADW Universal Workflow Sync — `docs/plans/CGK-Plan-ADW-Universal-Workflow-Sync-2026-12.plan.md`
 - **Status:** In Progress
 - **Goal:** Add warm-start incremental workspace indexing, bounded hybrid retrieval, structural evidence compression, and adaptive multi-step navigation.
 - **Done when:** Hybrid p95 latency drops >= 60%, nDCG@5 improves >= 15%, response tokens drop >= 35%, and MCP round trips drop >= 30% in task evals.
