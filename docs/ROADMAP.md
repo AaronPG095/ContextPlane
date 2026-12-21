@@ -14,6 +14,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Goal:** Add warm-start incremental workspace indexing, bounded hybrid retrieval, structural evidence compression, and adaptive multi-step navigation.
 - **Done when:** Hybrid p95 latency drops >= 60%, nDCG@5 improves >= 15%, response tokens drop >= 35%, and MCP round trips drop >= 30% in task evals.
 - **Depends on:** v8.1–v8.3 (Era 9 Milestone 1)
+- [ ] **Next CI fix:** Fix pre-existing `test/telemetry-flow.test.ts:104` failure on Node 22 (`baselineTokens` expects `2.5` from `chars/4`, receives `6`; failing on `main` since #117, passing on Node 22.5.0) *(no plan yet)*
 - [ ] Phase 4 (v8.4) — Incremental Workspace Indexing: warm-start dirty-journal indexing and selective dependency invalidation *(no plan yet)*
 - [ ] Phase 5 (v8.5) — Bounded Hybrid Retrieval: indexed semantic candidates and bounded RRF windows *(no plan yet)*
 - [ ] Phase 6 (v8.6) — Structural Evidence Compression: compress repeated paths, diagnostics, and stack traces with recoverable references *(no plan yet)*
