@@ -21,9 +21,11 @@ The default `full` includes all eight tools. `compact` omits both edit tools and
 `repo_map.focus_files`. It still allows command execution. `minimal` keeps only
 `repo_map`, `symbol_outline` and `read_symbol`, with one required `symbol` per read
 and no dependency expansion. `batch` (or `--tool-profile batch` / `CONTEXTPLANE_TOOL_PROFILE=batch`)
-adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. `adaptive_navigation` selects and executes bounded navigation steps from intent, retrieval confidence, remaining tokens, and optional file/symbol/query hints. Read-only sessions always exclude commands and edits.
+adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. Read-only sessions always exclude commands and edits.
 
-The batch profile also exposes `federation_lookup` and `working_set` (writable sessions only for coordination). Pass the same JSON request to `contextplane federation <request.json>` or `contextplane working-set <request.json>`. For example, a scoped lookup request is:
+The adaptive batch profile also exposes `adaptive_navigation`, `federation_lookup` and `working_set` (writable sessions only for coordination). Supply `adaptiveBenchmarkMetrics` to `createGatekeeperServer`, or set `CONTEXTPLANE_ADAPTIVE_BENCHMARK_METRICS` to a JSON object in stdio mode. The metrics must report `weightedSessionTokenCostDropPct` of at least 45, `warmNavigationP95DropPct` of at least 50, and `regressionCount` of zero. Missing or failing metrics select baseline. Set `adaptiveOptOut: true` or `CONTEXTPLANE_ADAPTIVE_OPT_OUT=1` to opt out. The server handle exposes the resolved `adaptivePolicy`.
+
+Pass the same federation or working-set JSON request to `contextplane federation <request.json>` or `contextplane working-set <request.json>`. For example, a scoped lookup request is:
 
 ```json
 {"manifest":{"repos":[{"id":"app","root":"/absolute/app"},{"id":"lib","root":"/absolute/lib"}]},"lookup":{"type":"path","repoId":"lib","path":"src/index.ts"}}

@@ -25,7 +25,15 @@ it('coordinates scoped lookup, leases and reuse across live MCP and CLI processe
   const manifest = { repos: [{ id: 'app', root: app }, { id: 'lib', root: lib }] };
   const baseArgs = ['dist/src/cli.js', '--root', app, '--db', join(dir, 'workspace.db')];
   const client = new Client({ name: 'live-federation', version: '1' });
-  const transport = new StdioClientTransport({ command: process.execPath, args: [...baseArgs, '--tool-profile', 'batch'] });
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: [...baseArgs, '--tool-profile', 'batch'],
+    env: {
+      CONTEXTPLANE_ADAPTIVE_BENCHMARK_METRICS: JSON.stringify({
+        weightedSessionTokenCostDropPct: 45, warmNavigationP95DropPct: 50, regressionCount: 0,
+      }),
+      CONTEXTPLANE_ADAPTIVE_OPT_OUT: 'false',
+    },
+  });
   const mcp = async (tool: string, input: Record<string, unknown>) => {
     const result = await client.callTool({ name: tool, arguments: { manifest, ...input } });
     const text = (result.content as Array<{ text: string }>)[0].text;

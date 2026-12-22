@@ -54,7 +54,10 @@ describe('adaptive navigation strategy', () => {
 it('reduces actual MCP calls while preserving declaration and caller evidence, with safe fallback', async () => {
   const rootDir = mkdtempSync(join(tmpdir(), 'ctxplane-adaptive-'));
   writeFileSync(join(rootDir, target.file), 'export function add(a: number, b: number) { return a + b; }\nexport function doubleAdd(x: number) { return add(x, x); }\n');
-  const instance = createGatekeeperServer({ rootDir, dbPath: ':memory:', toolProfile: 'batch' });
+  const instance = createGatekeeperServer({
+    rootDir, dbPath: ':memory:', toolProfile: 'batch',
+    adaptiveBenchmarkMetrics: { weightedSessionTokenCostDropPct: 45, warmNavigationP95DropPct: 50, regressionCount: 0 },
+  });
   const client = new Client({ name: 'adaptive-test', version: '1' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   try {

@@ -3,6 +3,7 @@ import './suppress-warnings.js';
 import { once } from 'node:events';
 import { resolve } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { AdaptiveWorkspaceBenchmarkMetrics } from './navigation/adaptive-default.js';
 
 function parseGlobalFlags(argv: string[]): {
   rootDir: string;
@@ -661,7 +662,16 @@ async function main(): Promise<void> {
     ? rawProfile
     : undefined;
   const { createGatekeeperServer } = await import('./server.js');
-  const instance = createGatekeeperServer({ rootDir, dbPath, watch, toolProfile });
+  let adaptiveBenchmarkMetrics: AdaptiveWorkspaceBenchmarkMetrics | undefined;
+  try {
+    adaptiveBenchmarkMetrics = JSON.parse(process.env.CONTEXTPLANE_ADAPTIVE_BENCHMARK_METRICS ?? 'null') ?? undefined;
+  } catch {
+    // Malformed benchmark evidence selects the baseline profile.
+  }
+  const instance = createGatekeeperServer({
+    rootDir, dbPath, watch, toolProfile, adaptiveBenchmarkMetrics,
+    adaptiveOptOut: ['1', 'true'].includes(process.env.CONTEXTPLANE_ADAPTIVE_OPT_OUT ?? ''),
+  });
   const transport = new StdioServerTransport();
   let closed = false;
   const shutdown = () => {
