@@ -5,6 +5,8 @@ import { compressOutput } from '../src/compress/registry.js';
 import * as runner from '../src/compress/runner.js';
 import { ArtifactStore } from '../src/store/artifacts.js';
 import { openDatabase } from '../src/store/db.js';
+import { TelemetryStore } from '../src/store/telemetry.js';
+import { measuredFetchChunk, measuredRunCompact } from '../src/tools/measured-artifacts.js';
 import { runCompact } from '../src/tools/run-compact.js';
 
 const path = 'C:\\workspaces\\commerce-platform\\packages\\checkout\\src\\services\\payment-provider.ts';
@@ -52,7 +54,7 @@ describe('structural evidence compression', () => {
     expect(expandStructuralEvidence(compressed)).toBe(input);
   });
 
-  it('compresses run_compact delivery while keeping stored summaries and delta semantics intact', async () => {
+  it('preserves literal run_compact delivery, stored summaries and delta semantics', async () => {
     const db = openDatabase(':memory:');
     const store = new ArtifactStore(db);
     const command = 'tsc --noEmit';
@@ -63,15 +65,60 @@ describe('structural evidence compression', () => {
     });
     try {
       const first = await runCompact(store, { command });
-      expect(first.summary).toContain('@p1;');
-      expect(first.summary).toContain('@d1;');
-      expect(expandStructuralEvidence(first.summary)).toBe(rawSummary);
+      expect(first.summary).toBe(rawSummary);
+      expect(first.summary).toContain(path);
+      expect(first.summary).not.toMatch(/@[pds]\d+;/);
       expect(first.summary_lines).toBe(first.summary.split('\n').length);
       expect(store.getArtifact(first.artifact_id)?.summary_text).toBe(rawSummary);
       const second = await runCompact(store, { command });
       expect(second).toMatchObject({ is_delta: true, prev_artifact_id: first.artifact_id });
       expect(second.summary).toContain('No change');
       expect(store.getArtifact(second.artifact_id)?.summary_text).toBe(rawSummary);
+    } finally {
+      execution.mockRestore();
+      db.close();
+    }
+  });
+
+  it.each(['mcp', 'cli'] as const)('reconstructs literal query evidence across %s pages', async surface => {
+    const db = openDatabase(':memory:');
+    const measurement = {
+      artifactStore: new ArtifactStore(db),
+      telemetryStore: new TelemetryStore(db),
+      sessionId: 'structural-evidence-test',
+    };
+    const command = 'tsc --noEmit';
+    const query = 'commerce';
+    const rows = Array.from({ length: 36 }, (_, i) => `${path}(${i + 1},5): ${diagnostic}`);
+    rows.push(`    ${frame}`);
+    const execution = vi.spyOn(runner, 'runCommand').mockImplementation(async () => ({
+      command, cwd: process.cwd(), exitCode: 1, durationMs: 1,
+      lines: rows.map(text => ({ stream: 'stderr' as const, text })),
+    }));
+    try {
+      for (const oversized of [false, true]) {
+        if (oversized) rows[20] += ' ' + 'x'.repeat(13_000);
+        const { result, text } = await measuredRunCompact(measurement, { command, query }, surface);
+        const marker = `[matches query=${JSON.stringify(query)}]\n`;
+        expect(text).toContain(marker);
+        expect(Boolean(result.continuation)).toBe(oversized);
+        let page = text.slice(text.indexOf(marker) + marker.length);
+        let reconstructed = '';
+        for (;;) {
+          expect(page).not.toMatch(/@[pds]\d+;/);
+          if (surface === 'cli') page = page.slice(0, -1);
+          const footer = /\n\.\.\. \(continue fetch_chunk with cursor="([^"]+)"\)$/.exec(page);
+          reconstructed += footer ? page.slice(0, footer.index) : page;
+          if (!footer) break;
+          const next = measuredFetchChunk(measurement, {
+            artifact_id: result.artifact_id, query, cursor: footer[1],
+          }, surface);
+          expect(next.length).toBeLessThanOrEqual(12_000);
+          page = surface === 'mcp' ? next.slice(next.indexOf('\n') + 1) : next;
+        }
+        expect(reconstructed).toBe(rows.map((row, i) => `*L${i + 1}: ${row}`).join('\n'));
+        expect(text.length).toBeLessThanOrEqual(12_000);
+      }
     } finally {
       execution.mockRestore();
       db.close();

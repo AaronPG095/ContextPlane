@@ -4,7 +4,6 @@ import { runCommand, type RunCommandResult } from '../compress/runner.js';
 import type { ArtifactRecord, ArtifactStore } from '../store/artifacts.js';
 import { fetchChunk } from './fetch-chunk.js';
 import { RESPONSE_CHAR_BUDGET } from './response-budget.js';
-import { compressStructuralEvidence } from '../compaction/structural-evidence.js';
 
 export interface RunCompactInput {
   engine?: UnifiedContextEngine;
@@ -192,7 +191,6 @@ function saveCompactResult(
     }
     continuation = chunk.continuation;
   }
-  finalSummary = compressStructuralEvidence(finalSummary);
   const summaryLines = finalSummary ? finalSummary.split('\n').length : 0;
 
   return {
