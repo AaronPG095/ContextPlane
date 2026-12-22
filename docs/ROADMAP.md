@@ -13,7 +13,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
 - **Done when:** 10x corpus warm-query p95 <= 2x baseline with identical results, 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage, and 3 consecutive clean verification runs with all prior gates retained, a fresh GREEN re-audit, and zero blockers.
 - **Depends on:** v9.3–v9.6
-- [ ] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results. *(no plan yet)*
+- [x] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results. [plan](plans/CGK-Plan-Era10-Phase8-Indexing-Symbol-Scaling-2026-12.plan.md).
 - [ ] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage. *(no plan yet)*
 - [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers. *(no plan yet)*
 
