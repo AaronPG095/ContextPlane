@@ -3,6 +3,7 @@
 A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **OpenAI Codex**, **Google Antigravity / Gemini**, and **Cursor**) that cuts token burn by **89–97%** on verbose tool outputs and multi-file code exploration—without sacrificing accuracy.
 
 - **Zero native build dependencies on Windows:** Use the latest Node.js 22 release with built-in SQLite FTS5 support. Source indexing uses `web-tree-sitter` (WASM).
+- **v9.0.0:** Benchmark-gated adaptive workspace engine defaults through `resolveAdaptiveWorkspaceEngineDefaults`, with a conservative fallback when thresholds fail or the caller opts out.
 - **v3.1.0:** Repeatable navigation profiling with correctness checks and per-stage timing summaries.
 - The eight-tool `tools/list` payload stays under **900 `o200k_base` tokens**.
 
