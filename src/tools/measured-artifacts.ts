@@ -25,9 +25,7 @@ export async function measuredRunCompact(measurement: Measurement, input: RunCom
   const { artifactStore, telemetryStore, sessionId } = measurement;
   const started = Date.now();
   const result = await runCompact(artifactStore, input);
-  const text = surface === 'cli'
-    ? `artifact_id=${result.artifact_id} exit=${result.exit_code} rule=${result.rule}\n${result.summary}\n`
-    : formatRunHeader(result) + result.summary;
+  const text = formatRunHeader(result) + result.summary + (surface === 'cli' ? '\n' : '');
   try {
     telemetryStore.recordEvent({
       tool: 'run_compact',
@@ -50,7 +48,7 @@ export function measuredFetchChunk(measurement: Measurement, input: FetchChunkIn
   const { artifactStore, telemetryStore, sessionId } = measurement;
   const started = Date.now();
   const result = fetchChunk(artifactStore, input);
-  const text = surface === 'cli' ? `${result.content}\n` : formatFetchHeader(result) + result.content;
+  const text = formatFetchHeader(result) + result.content + (surface === 'cli' ? '\n' : '');
   recordToolEvent(telemetryStore, sessionId, {
     tool: 'fetch_chunk',
     target: result.mode,

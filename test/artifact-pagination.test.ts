@@ -113,7 +113,7 @@ describe('artifact pagination', () => {
       expect(cliPage.status, cliPage.stderr).toBe(0);
       expect(cliPage.stdout.length).toBeLessThanOrEqual(RESPONSE_CHAR_BUDGET);
       const mcpPage = await call('fetch_chunk', { artifact_id, query, cursor });
-      expect(cliPage.stdout).toBe(mcpPage.slice(mcpPage.indexOf('\n') + 1) + '\n');
+      expect(cliPage.stdout).toBe(mcpPage + '\n');
       while (cursor) {
         text = await call('fetch_chunk', { artifact_id, query, cursor });
         const page = text.slice(text.indexOf('\n') + 1);

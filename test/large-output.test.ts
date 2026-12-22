@@ -159,7 +159,7 @@ describe('bounded command capture', () => {
     });
     expect(cli.error).toBeUndefined();
     expect(cli.status).toBe(7);
-    expect(cli.stdout).toMatch(/^artifact_id=art_[\da-f]+ exit=7 rule=generic\n/);
+    expect(cli.stdout).toMatch(/^artifact_id=art_[\da-f]+ exit=7 rule=generic lines=1->2\n/);
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [...args, '--db', join(directory, 'mcp.db')],
@@ -170,10 +170,13 @@ describe('bounded command capture', () => {
       await client.connect(transport);
       const command = process.platform === 'win32' ? `${input.command}; exit $LASTEXITCODE` : input.command;
       const result = await client.callTool({ name: 'run_compact', arguments: { command } });
+      expect(result.isError).toBe(true);
       const text = (result.content as Array<{ text: string }>)[0].text;
       expect(text).toMatch(/^artifact_id=art_[\da-f]+ exit=7 rule=generic lines=1->2\n/);
       expect(text.slice(text.indexOf('\n') + 1)).toBe('[generic] exit=7 raw_lines=1\nL1: ready');
-      expect(cli.stdout.slice(cli.stdout.indexOf('\n') + 1)).toBe(text.slice(text.indexOf('\n') + 1) + '\n');
+      expect(cli.stdout.replace(/^artifact_id=\S+/, 'artifact_id=<id>')).toBe(
+        text.replace(/^artifact_id=\S+/, 'artifact_id=<id>') + '\n',
+      );
     } finally {
       await client.close();
     }
