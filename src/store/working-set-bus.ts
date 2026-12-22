@@ -11,6 +11,8 @@ export class WorkingSetBus {
   readonly dedupCache = new SessionDedupCache();
   private readonly leases = new Map<string, EditLease>();
 
+  constructor(private readonly now: () => number = () => Date.now()) {}
+
   deliverForAgent(agentId: string, payload: string, revision?: number | string, expand = false) {
     return this.dedupCache.deliverForAgent(agentId, payload, revision, expand);
   }
@@ -42,7 +44,7 @@ export class WorkingSetBus {
   }
 
   private setLease(symbolKey: string, agentId: string, ttlMs: number, requireOwner: boolean): boolean {
-    const now = Date.now();
+    const now = this.now();
     const expiresAt = now + ttlMs;
     if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(expiresAt)) return false;
     this.expire(now);
@@ -57,7 +59,7 @@ export class WorkingSetBus {
   /** Capture the sender's live leases and return a synchronous all-or-nothing transfer. */
   prepareLeaseTransfer(keys: readonly string[], from: string, to: string, ttlMs: number,
     recordDelivery?: () => readonly boolean[]) {
-    const now = Date.now();
+    const now = this.now();
     const deadline = now + ttlMs;
     if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(deadline)) {
       throw new RangeError('Invalid handoff TTL');
@@ -73,7 +75,7 @@ export class WorkingSetBus {
     });
 
     return () => {
-      const acceptedAt = Date.now();
+      const acceptedAt = this.now();
       const expiresAt = acceptedAt + ttlMs;
       if (acceptedAt >= deadline || !Number.isSafeInteger(expiresAt)) throw new Error('Expired handoff');
       this.expire(acceptedAt);
@@ -89,19 +91,19 @@ export class WorkingSetBus {
   }
 
   getLease(symbolKey: string): EditLease | undefined {
-    this.expire(Date.now());
+    this.expire(this.now());
     const lease = this.leases.get(symbolKey);
     return lease && { ...lease };
   }
 
   releaseLease(symbolKey: string, agentId: string): boolean {
-    this.expire(Date.now());
+    this.expire(this.now());
     if (this.leases.get(symbolKey)?.agentId !== agentId) return false;
     return this.leases.delete(symbolKey);
   }
 
   listLeases(): EditLease[] {
-    this.expire(Date.now());
+    this.expire(this.now());
     return Array.from(this.leases.values(), lease => ({ ...lease }));
   }
 }

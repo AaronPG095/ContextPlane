@@ -1,5 +1,6 @@
 export * from './engine/context-engine.js';
 export * from './federation/scoped-manifest.js';
+export * from './federation/working-sets.js';
 export { ReceiptStore } from './store/receipt-store.js';
 export {
   openDatabase,
