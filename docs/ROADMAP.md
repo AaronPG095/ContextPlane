@@ -4,24 +4,26 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v9.6.0 (Era 10 Milestone 2 — Reliability, Parity & Evals; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
+- **Latest shipped:** v10.0 (Era 10 complete).
 
 ## Active Milestone
 
-### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
-- **Status:** In Progress
-- **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
-- **Done when:** 10x corpus warm-query p95 <= 2x baseline with identical results, 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage, and 3 consecutive clean verification runs with all prior gates retained, a fresh GREEN re-audit, and zero blockers.
-- **Depends on:** v9.3–v9.6
-- [x] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results. [plan](plans/CGK-Plan-Era10-Phase8-Indexing-Symbol-Scaling-2026-12.plan.md).
-- [x] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage. [plan](plans/CGK-Plan-Era10-Phase9-Lease-Federation-Hardening-2026-12.plan.md).
-- [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers. *(no plan yet)*
+- None currently active.
 
 ## Upcoming Milestones
 
 - None currently planned.
 
 ## Recently Shipped
+
+### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
+- **Status:** Shipped
+- **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
+- **Done when:** 10x corpus warm-query p95 <= 2x baseline with identical results, 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage, and 3 consecutive clean verification runs with all prior gates retained, a fresh GREEN re-audit, and zero blockers.
+- **Depends on:** v9.3–v9.6
+- [x] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results. [plan](plans/CGK-Plan-Era10-Phase8-Indexing-Symbol-Scaling-2026-12.plan.md).
+- [x] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage. [plan](plans/CGK-Plan-Era10-Phase9-Lease-Federation-Hardening-2026-12.plan.md).
+- [x] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers. [plan](plans/CGK-Plan-Era10-Phase10-v10-0-Release-Qualification-2026-12.plan.md).
 
 ### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
 - **Status:** Shipped
