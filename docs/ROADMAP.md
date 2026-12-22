@@ -14,7 +14,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Done when:** All 5 audit findings are closed and a fresh full-repo `repo-health` re-audit on clean `HEAD` returns **GREEN (0 P0, 0 P1)**.
 - [x] Phase 1 (v9.0.1) — Restore exact query evidence reconstruction in `run-compact.ts` & `structural-evidence.ts`: 100% exact reconstruction across repeated evidence, truncation, and continuation fixtures; [plan](plans/CGK-Plan-Era10-Phase1-Evidence-Integrity-2026-12.plan.md).
 - [x] Phase 2 (v9.1) — Wire `scoped-manifest.ts` and `working-sets.ts` into live MCP & CLI: both transports exercise scoped retrieval, lease handoff, and reuse; zero scope escapes, stale reuse, or conflicting ownership. [plan](plans/CGK-Plan-Era10-Phase2-Live-Federation-Working-Sets-2026-12.plan.md).
-- [ ] Phase 3 (v9.2) — Runtime consumption of `adaptive-default.ts` & roadmap status hygiene: >= 45% weighted session token reduction, >= 50% warm-nav p95 reduction, zero regressions; missing/failed metrics fall back to baseline; fresh GREEN re-audit. *(no plan yet)*
+- [x] Phase 3 (v9.2) — Runtime consumption of `adaptive-default.ts` & roadmap status hygiene: >= 45% weighted session token reduction, >= 50% warm-nav p95 reduction, zero regressions; missing/failed metrics fall back to baseline. [plan](plans/CGK-Plan-Era10-Phase3-Runtime-Adaptive-Defaults-2026-12.plan.md).
 
 ## Upcoming Milestones
 

@@ -1,15 +1,82 @@
 import { describe, expect, it } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { encode } from 'gpt-tokenizer/encoding/o200k_base';
 import {
   ADAPTIVE_WORKSPACE_ENGINE_DEFAULTS,
   BASELINE_WORKSPACE_ENGINE_DEFAULTS,
   evaluateAdaptiveWorkspaceBenchmarkGates,
   resolveAdaptiveWorkspaceEngineDefaults,
+  createGatekeeperServer,
+  type GatekeeperServerOptions,
 } from '../src/index.js';
 
 const passingMetrics = Object.freeze({
   weightedSessionTokenCostDropPct: 45,
   warmNavigationP95DropPct: 50,
   regressionCount: 0,
+});
+
+describe('live adaptive workspace policy', () => {
+  const adaptiveTools = ['adaptive_navigation', 'federation_lookup', 'working_set'];
+  const cases: Array<[string, GatekeeperServerOptions, readonly string[]]> = [
+    ['passing metrics', { adaptiveBenchmarkMetrics: passingMetrics }, []],
+    ['missing metrics', {}, ['Benchmark metrics are required.']],
+    ['token gate', { adaptiveBenchmarkMetrics: { ...passingMetrics, weightedSessionTokenCostDropPct: 44.99 } },
+      ['weightedSessionTokenCostDropPct must be at least 45%.']],
+    ['latency gate', { adaptiveBenchmarkMetrics: { ...passingMetrics, warmNavigationP95DropPct: 49.99 } },
+      ['warmNavigationP95DropPct must be at least 50%.']],
+    ['regression gate', { adaptiveBenchmarkMetrics: { ...passingMetrics, regressionCount: 1 } },
+      ['regressionCount must equal zero.']],
+    ['opt-out', { adaptiveBenchmarkMetrics: passingMetrics, adaptiveOptOut: true },
+      ['Adaptive workspace engine explicitly opted out.']],
+  ];
+
+  it.each(cases)('resolves %s for primary and secondary batch sessions', async (_label, options, reasons) => {
+    const active = reasons.length === 0;
+    const instance = createGatekeeperServer({ dbPath: ':memory:', toolProfile: 'batch', ...options });
+    try {
+      expect(instance.adaptivePolicy).toEqual({
+        profile: active ? 'adaptive' : 'baseline',
+        config: active ? ADAPTIVE_WORKSPACE_ENGINE_DEFAULTS : BASELINE_WORKSPACE_ENGINE_DEFAULTS,
+        reasons,
+      });
+      expect(Object.values(instance.adaptivePolicy.config)).toEqual(Array(6).fill(active));
+      for (const readOnly of [false, true]) {
+        const client = new Client({ name: 'adaptive-policy-test', version: '1' });
+        const [left, right] = InMemoryTransport.createLinkedPair();
+        try {
+          await (readOnly ? instance.createSession(true) : instance.server).connect(right);
+          await client.connect(left);
+          const names = (await client.listTools()).tools.map(tool => tool.name);
+          expect(names).toContain('batch_query');
+          for (const name of adaptiveTools) {
+            expect(names.includes(name)).toBe(active && (!readOnly || name !== 'working_set'));
+          }
+        } finally {
+          if (readOnly) await client.close();
+        }
+      }
+    } finally {
+      await instance.close();
+    }
+  });
+
+  it.each([['full', 700], ['compact', 450]] as const)('preserves %s schema budget with adaptive metrics', async (toolProfile, budget) => {
+    const instance = createGatekeeperServer({ dbPath: ':memory:', toolProfile, adaptiveBenchmarkMetrics: passingMetrics });
+    const client = new Client({ name: 'adaptive-budget-test', version: '1' });
+    const [left, right] = InMemoryTransport.createLinkedPair();
+    try {
+      await instance.server.connect(right);
+      await client.connect(left);
+      const list = await client.listTools();
+      expect(encode(JSON.stringify(list)).length).toBeLessThanOrEqual(budget);
+      expect(list.tools.some(tool => adaptiveTools.includes(tool.name))).toBe(false);
+    } finally {
+      await client.close();
+      await instance.close();
+    }
+  });
 });
 
 describe('adaptive workspace engine defaults', () => {

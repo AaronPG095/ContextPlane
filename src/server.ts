@@ -13,6 +13,12 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { UnifiedContextEngine } from './engine/context-engine.js';
+import {
+  resolveAdaptiveWorkspaceEngineDefaults,
+  type AdaptiveWorkspaceBenchmarkMetrics,
+  type AdaptiveWorkspaceEngineConfig,
+  type AdaptiveWorkspaceEngineResolution,
+} from './navigation/adaptive-default.js';
 import type { ArtifactStore } from './store/artifacts.js';
 import { newSessionId } from './store/ledger.js';
 import type { SymbolStore } from './store/symbols.js';
@@ -34,9 +40,12 @@ import { federationLookup, federationLookupSchema, runWorkingSet, workingSetSche
 export interface GatekeeperServerOptions extends WorkspaceOptions {
   sessionId?: string;
   toolProfile?: 'full' | 'compact' | 'minimal' | 'batch';
+  adaptiveBenchmarkMetrics?: AdaptiveWorkspaceBenchmarkMetrics;
+  adaptiveOptOut?: boolean;
 }
 
 export interface GatekeeperServerInstance {
+  readonly adaptivePolicy: AdaptiveWorkspaceEngineResolution;
   contextEngine: UnifiedContextEngine | undefined;
   server: McpServer;
   db: DatabaseSync;
@@ -117,13 +126,16 @@ function readPackageVersion(): string {
 export function createGatekeeperServer(
   options: GatekeeperServerOptions = {},
 ): GatekeeperServerInstance {
+  const adaptivePolicy = resolveAdaptiveWorkspaceEngineDefaults(options.adaptiveBenchmarkMetrics, {
+    optOut: options.adaptiveOptOut,
+  });
   const { defaultWorkspace, openSession, close } = createWorkspaceSessions(options);
 
   const { toolProfile = 'full' } = options;
   const createSession = (readOnly = false, primary = false): McpServer => {
     const { workspace, attach, release } = openSession();
     const id = primary ? options.sessionId?.trim() || newSessionId() : randomUUID();
-    const session = registerSession(workspace, readOnly, id, toolProfile);
+    const session = registerSession(workspace, readOnly, id, toolProfile, adaptivePolicy.config);
     const closeSession = attach(session.close.bind(session));
     session.close = primary ? close : closeSession;
     session.server.onclose = () => {
@@ -133,6 +145,7 @@ export function createGatekeeperServer(
   };
 
   return {
+    adaptivePolicy,
     contextEngine: defaultWorkspace.contextEngine,
     server: createSession(false, true),
     db: defaultWorkspace.db,
@@ -150,6 +163,7 @@ function registerSession({
   listArtifactIds, readArtifact, rememberArtifact, getWorkspace, getArtifactWorkspace, track,
 }: WorkspaceSession, readOnly: boolean, sessionId: string,
   profile: GatekeeperServerOptions['toolProfile'],
+  adaptive: AdaptiveWorkspaceEngineConfig,
 ): McpServer {
   const minimal = profile === 'minimal';
   const compact = profile === 'compact';
@@ -502,7 +516,7 @@ function registerSession({
     }),
   );
 
-  if (profile === 'batch') server.registerTool(
+  if (profile === 'batch' && adaptive.adaptiveNavigation) server.registerTool(
     'adaptive_navigation',
     {
       description: 'Select and execute read-only navigation steps from intent, retrieval confidence and remaining token budget.',
@@ -517,13 +531,13 @@ function registerSession({
     }),
   );
 
-  if (profile === 'batch') registerTool('federation_lookup', {
+  if (profile === 'batch' && adaptive.scopedFederation) registerTool('federation_lookup', {
     description: 'Resolve a declared repository path or qualified evidence ID.',
     annotations: readOnlyAnnotations,
     inputSchema: mcpInput(federationLookupSchema.shape),
   }, input => ({ content: [{ type: 'text', text: JSON.stringify(federationLookup(input)) }] }));
 
-  if (profile === 'batch' && !readOnly) registerTool('working_set', {
+  if (profile === 'batch' && adaptive.coordinatedWorkingSets && !readOnly) registerTool('working_set', {
     description: 'Coordinate scoped evidence leases and validated metadata reuse.',
     annotations: { openWorldHint: false },
     inputSchema: mcpInput(workingSetSchema.shape),
