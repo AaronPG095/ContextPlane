@@ -4,14 +4,11 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v8.7 (Era 9 Milestone 2 — Incremental Workspace & Bounded Precision; pending npm releases `6.0.0`, `7.0.0`, `8.0.0`; latest git tag `v0.9.0`).
-- **Next milestone:** v8.8–v9.0 (Era 9 Milestone 3 — Federated Workspace Intelligence).
+- **Latest shipped:** v9.0 (Era 9 Milestone 3 — Federated Workspace Intelligence; pending npm releases `6.0.0`, `7.0.0`, `8.0.0`; latest git tag `v0.9.0`).
 
 ## Active Milestone
 
 ### v8.4–v8.7 — Incremental Workspace & Bounded Precision (Era 9 Milestone 2)
-- [ ] Era9 Phase9 Coordinated Agent Working Sets *(in progress)* — `docs/plans/CGK-Plan-Era9-Phase9-Coordinated-Agent-Working-Sets-2026-12.plan.md`
-- [ ] Era9 Phase8 Scoped Repository Federation *(in progress)* — `docs/plans/CGK-Plan-Era9-Phase8-Scoped-Repository-Federation-2026-12.plan.md`
 - [x] Era9 Phase7 Adaptive Multi-Step Navigation — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
 
 - [x] ADW Universal Workflow Sync — `docs/plans/CGK-Plan-ADW-Universal-Workflow-Sync-2026-12.plan.md`
@@ -26,18 +23,16 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - [x] Phase 7 (v8.7) — Adaptive Multi-Step Navigation: strategy selection using intent, confidence, and remaining budget — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
 - [x] Canonical Roadmap Migration — `docs/plans/CGK-Plan-Canonical-Roadmap-Migration-2026-12.plan.md`
 
-## Upcoming Milestones
+## Recently Shipped
 
 ### v8.8–v9.0 — Federated Workspace Intelligence (Era 9 Milestone 3)
-- **Status:** Planned
+- **Status:** Shipped
 - **Goal:** Support scoped repository federation, coordinated agent working sets, and benchmark-gated default rollout of the adaptive workspace engine.
 - **Depends on:** v8.4–v8.7
 - **Done when:** Weighted session token cost drops >= 45% and warm navigation p95 drops >= 50% with zero regression.
 - [x] Phase 8 (v8.8) — Scoped Repository Federation: explicit root manifests, repo-qualified evidence IDs, and optional SCIP enrichment.
 - [x] Phase 9 (v8.9) — Coordinated Agent Working Sets: shared validated evidence metadata, lease-aware handoffs, >= 40% lower duplicate retrieval tokens across 3 agents.
-- [ ] Phase 10 (v9.0) — Adaptive Workspace Engine Default
-
-## Recently Shipped
+- [x] Phase 10 (v9.0) — Adaptive Workspace Engine Default — `docs/plans/CGK-Plan-Era9-Phase10-Adaptive-Workspace-Engine-Default-2026-12.plan.md`
 
 ### v8.1–v8.3 — Measurement, Stability & Warm Continuity (Era 9 Milestone 1)
 - **Status:** Shipped
