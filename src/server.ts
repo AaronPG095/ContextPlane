@@ -29,6 +29,7 @@ import { measuredFetchChunk, measuredRunCompact, recordToolEvent } from './tools
 import { symbolOutline } from './tools/symbol-outline.js';
 import { runVerifier } from './tools/verify-command.js';
 import { createWorkspaceSessions, type WorkspaceOptions, type WorkspaceSession } from './workspace-session.js';
+import { federationLookup, federationLookupSchema, runWorkingSet, workingSetSchema } from './federation/live.js';
 
 export interface GatekeeperServerOptions extends WorkspaceOptions {
   sessionId?: string;
@@ -515,6 +516,18 @@ function registerSession({
       return { content: [{ type: 'text', text }] };
     }),
   );
+
+  if (profile === 'batch') registerTool('federation_lookup', {
+    description: 'Resolve a declared repository path or qualified evidence ID.',
+    annotations: readOnlyAnnotations,
+    inputSchema: mcpInput(federationLookupSchema.shape),
+  }, input => ({ content: [{ type: 'text', text: JSON.stringify(federationLookup(input)) }] }));
+
+  if (profile === 'batch' && !readOnly) registerTool('working_set', {
+    description: 'Coordinate scoped evidence leases and validated metadata reuse.',
+    annotations: { openWorldHint: false },
+    inputSchema: mcpInput(workingSetSchema.shape),
+  }, input => ({ content: [{ type: 'text', text: JSON.stringify(runWorkingSet(getWorkspace().db, input)) }] }));
 
   return server;
 }

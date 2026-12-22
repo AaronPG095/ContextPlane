@@ -49,6 +49,8 @@ Usage:
   contextplane run <command...>             Run command & print compact summary
   contextplane fetch <artifact_id> [--query <q>] [--range <a..b>] [--context <n>] [--max-lines <n>] [--cursor <cursor>]
   contextplane [--root <dir>] [--db <path>] impact <file> <symbol>
+  contextplane federation <request.json>    Resolve a scoped path or evidence ID
+  contextplane [--root <dir>] [--db <path>] working-set <request.json>
   contextplane [--root <dir>] [--db <path>] index [--scip <path>] [--lsp -- <command> [args...]]
   contextplane [--root <dir>] [--db <path>] edit-symbols <edits.json> [--verify <command>]
   contextplane stats [--all] [--days <n>] [--rule <name>] [--limit <n>] [--json] [--suggestions] [--prune]
@@ -489,6 +491,24 @@ async function main(): Promise<void> {
     await runImpactCli(rest.slice(1), rootDir, dbPath);
     return;
   }
+  if (sub === 'federation' || sub === 'working-set') {
+    if (rest.length !== 2) throw new Error(`Usage: contextplane ${sub} <request.json>`);
+    const { readFileSync } = await import('node:fs');
+    const { federationLookup, runWorkingSet } = await import('./federation/live.js');
+    const input: unknown = JSON.parse(readFileSync(rest[1], 'utf8'));
+    if (sub === 'federation') {
+      console.log(JSON.stringify(federationLookup(input)));
+    } else {
+      const { getDefaultDbPath, openDatabase } = await import('./store/db.js');
+      const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+      try {
+        console.log(JSON.stringify(runWorkingSet(db, input)));
+      } finally {
+        db.close();
+      }
+    }
+    return;
+  }
   if (sub === 'evidence') {
     await runEvidenceCli(rest.slice(1), rootDir, dbPath);
     return;
@@ -613,7 +633,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (sub !== undefined && sub !== 'serve') {
+  if (sub !== undefined && sub !== 'serve' && !(sub === '--tool-profile' && rest.length === 2)) {
     printHelp();
     process.exitCode = 1;
     return;
