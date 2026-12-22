@@ -1,7 +1,12 @@
-import { encode } from 'gpt-tokenizer/encoding/o200k_base';
+import { createRequire } from 'node:module';
 import { calibratedEstimateTokens, estimateTokens } from './estimator.js';
 
+const require = createRequire(import.meta.url);
+let encode: typeof import('gpt-tokenizer/encoding/o200k_base').encode | undefined;
+
 export function countExactTokens(text: string): number {
+  // Capture and character-budgeted retrieval do not need the large BPE table.
+  encode ??= (require('gpt-tokenizer/encoding/o200k_base') as typeof import('gpt-tokenizer/encoding/o200k_base')).encode;
   // Repository text can contain literal special-token markers.
   return encode(text, { disallowedSpecial: new Set<string>() }).length;
 }

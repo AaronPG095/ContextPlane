@@ -1,7 +1,7 @@
 ---
 title: Plan - Fix: Era10 Phase3c CI Green Blockers
 ticket: local://CGK:CGK-Plan-Era10-Phase3c-CI-Green-Blockers-2026-12
-status: planned
+status: in-progress
 priority: high
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: patch
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era10-Phase3c-CI-Green-Blockers-2026-12
 agent: Codex
+branch: fix/v9.2.2-ci-green-blockers
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-22
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-96784e81
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: 4ef67cbb83ea4e47097e36981332c85c901ab89856f49bfc5a15e92c112b068c
 ---
 # Era10 Phase3c CI Green Blockers
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Both `test/large-output.test.ts` (including peak RSS reduction >= 40%) and `test/task-eval.test.ts` (including `unifiedPassed: true` and `reduction >= 0.35`) pass reliably without weakening assertions below legitimate engineering intent. `docs/ROADMAP.md` checks off Phase 3b and Phase 3c, `package.json`/`package-lock.json` bumped to `9.2.2`, and `npm run typecheck` + `npm run ratchet` + targeted tests pass.
+- [x] AC1: Both `test/large-output.test.ts` (including peak RSS reduction >= 40%) and `test/task-eval.test.ts` (including `unifiedPassed: true` and `reduction >= 0.35`) pass reliably without weakening assertions below legitimate engineering intent. `docs/ROADMAP.md` checks off Phase 3b and Phase 3c, `package.json`/`package-lock.json` bumped to `9.2.2`, and `npm run typecheck` + `npm run ratchet` + targeted tests pass. verified(test): 11/11 targeted tests, typecheck and ratchet pass on Node 22.23.1; unifiedPassed true, 43.19% token reduction, 50.46% RSS reduction (169868 -> 84156 KiB); original gates retained; roadmap and package versions verified
 
 ## Steps
 
-- [ ] Diagnose and fix task-eval impact-analysis token reduction and large-output bounded RSS reduction, update roadmap and version to 9.2.2, and verify (AC1)
+- [x] Diagnose and fix task-eval impact-analysis token reduction and large-output bounded RSS reduction, update roadmap and version to 9.2.2, and verify (AC1) verified(test): Node 22.23.1: typecheck and ratchet pass; 11 targeted tests pass; task reduction 43.19%, bounded RSS reduction 50.46%; roadmap and v9.2.2 updated
 
 ## Risks
 
@@ -49,3 +58,5 @@ Aaron approved seeding Era 10 and looping through all remaining work via `codex 
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-22 18:05 UTC, Codex (handoff): Done: Fixed focused-search allocation and lazy tokenizer initialization; verified task and RSS gates, typecheck, ratchet, roadmap and version; all plan boxes ticked; Next: Host shell independent review and git workflow; Open: none; Tree: 8 dirty file(s)
+- 2026-12-22 18:07 UTC, Gemini (review: pass): Independent read-only review passed: focused-search budget preserves complete matches (43.2% task token reduction), lazy tokenizer init eliminates eager RSS bloat (50.5% RSS reduction), zero weakened thresholds, 23/23 targeted tests and typecheck passed [reviewer: subagent-96784e81]
