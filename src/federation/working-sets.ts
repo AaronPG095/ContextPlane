@@ -17,14 +17,28 @@ export interface EvidenceLease {
   readonly expiresAt: number;
 }
 
+export interface WorkingSetEntry {
+  lease?: EvidenceLease;
+  metadata?: ValidatedEvidenceMetadata;
+}
+
 /** Share one store among cooperating agents within a workspace. */
 export class CoordinatedWorkingSet {
   private readonly evidence = new Map<string, ValidatedEvidenceMetadata>();
   private readonly bus: WorkingSetBus;
 
   /** Lease clock in integer milliseconds, independent of wall-clock adjustments. */
-  constructor(now: () => number = () => Math.floor(performance.timeOrigin + performance.now())) {
+  constructor(now: () => number = () => Math.floor(performance.timeOrigin + performance.now()), entry?: WorkingSetEntry) {
     this.bus = new WorkingSetBus(now);
+    if (entry?.metadata) this.evidence.set(entry.metadata.evidenceId, Object.freeze({ ...entry.metadata }));
+    if (entry?.lease) {
+      const { evidenceId, agentId, expiresAt } = entry.lease;
+      this.acquireLease(evidenceId, agentId, expiresAt - now());
+    }
+  }
+
+  snapshot(evidenceId: string): WorkingSetEntry {
+    return { lease: this.getLease(evidenceId), metadata: this.evidence.get(evidenceId) };
   }
 
   acquireLease(evidenceId: string, agentId: string, ttlMs: number): boolean {

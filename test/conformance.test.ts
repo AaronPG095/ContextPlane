@@ -102,7 +102,7 @@ it('shrinks tools/list progressively and rejects hidden tools in each session', 
           !readOnly || !['run_compact', 'edit_symbol', 'edit_symbols'].includes(name));
         expect(list.tools.map(tool => tool.name)).toEqual(names);
         if (toolProfile === 'compact') expect(catalogTokens(list)).toBeLessThanOrEqual(450);
-        for (const name of expected.full.filter(name => !names.includes(name))) {
+        for (const name of [...expected.full, 'federation_lookup', 'working_set'].filter(name => !names.includes(name))) {
           const result = await client.callTool({ name, arguments: {} });
           expect(result.isError).toBe(true);
           expect(JSON.stringify(result.content)).toContain('Tool ' + name + ' not found');

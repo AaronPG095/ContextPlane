@@ -23,6 +23,25 @@ The default `full` includes all eight tools. `compact` omits both edit tools and
 and no dependency expansion. `batch` (or `--tool-profile batch` / `CONTEXTPLANE_TOOL_PROFILE=batch`)
 adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. `adaptive_navigation` selects and executes bounded navigation steps from intent, retrieval confidence, remaining tokens, and optional file/symbol/query hints. Read-only sessions always exclude commands and edits.
 
+The batch profile also exposes `federation_lookup` and `working_set` (writable sessions only for coordination). Pass the same JSON request to `contextplane federation <request.json>` or `contextplane working-set <request.json>`. For example, a scoped lookup request is:
+
+```json
+{"manifest":{"repos":[{"id":"app","root":"/absolute/app"},{"id":"lib","root":"/absolute/lib"}]},"lookup":{"type":"path","repoId":"lib","path":"src/index.ts"}}
+```
+
+To parse qualified evidence, use `lookup: {"type":"evidence","evidenceId":"lib::file::index"}`. Working-set requests use the same `manifest`, an `evidenceId`, and an `action` object:
+
+| Action `type` | Additional fields |
+| --- | --- |
+| `acquire` | `agentId`, `ttlMs` |
+| `lease` | |
+| `handoff` | `fromAgent`, `toAgent`, `ttlMs` |
+| `release` | `agentId` |
+| `record` | `agentId`, `contentHash`, `tokenCount`, `summary`, `pointer` (existing repository-relative path) |
+| `reuse` | `contentHash` (current source hash) |
+
+Use the same `--root` and `--db` for cooperating CLI and MCP processes. Leases and validated metadata are stored transactionally in that workspace database. Reuse returns `null` on a hash mismatch and removes stale metadata. Acquire and handoff report lease conflicts as errors.
+
 Batch responses share 32,000 `o200k_base` tokens per MCP session across workspace roots.
 Each response is capped at 3,000 tokens and 12,000 UTF-16 units, including headings,
 errors and truncation notices. Once exhausted, further batches return empty text
