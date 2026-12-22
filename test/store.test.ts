@@ -193,6 +193,10 @@ describe('ArtifactStore (node:sqlite FTS5)', () => {
       dbs.push(legacy);
       await indexWorkspace(new SymbolStore(legacy), dir);
       legacy.exec(`
+        DROP TRIGGER symbol_concepts_ai;
+        DROP TRIGGER symbol_concepts_ad;
+        DROP TABLE symbol_concepts_v1;
+        DROP INDEX idx_symbols_qualified_name;
         DROP TRIGGER symbols_ai;
         DROP TRIGGER symbols_ad;
         DROP TABLE symbols_fts;
@@ -212,6 +216,9 @@ describe('ArtifactStore (node:sqlite FTS5)', () => {
         'SELECT rowid FROM symbols_fts WHERE symbols_fts MATCH ?',
       ).all(query).length;
       expect(matchingCount('LegacyFn')).toBe(1);
+      expect(new SymbolStore(migrated, true).searchSymbols('legacy fn')).toEqual([
+        expect.objectContaining({ qualified_name: 'LegacyFn' }),
+      ]);
       expect(symbols.getFileMeta('legacy.ts')?.ast_version).toBe(0);
       expect(await indexWorkspace(symbols, dir)).toMatchObject({ indexed: 1 });
       expect(symbols.getFileMeta('legacy.ts')?.ast_version).toBe(AST_INDEX_VERSION);

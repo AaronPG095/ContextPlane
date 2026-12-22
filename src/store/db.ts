@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { OutputLine } from './artifacts.js';
+import { initializeSemanticIndex } from './semantic.js';
 
 export const DEFAULT_DB_REL_PATH = join('.context-gatekeeper', 'index.db');
 
@@ -396,6 +397,7 @@ export function openDatabase(dbPath: string = getDefaultDbPath()): DatabaseSync 
     )) {
       db.exec("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');");
     }
+    initializeSemanticIndex(db);
     db.exec('COMMIT');
   } catch (error) {
     db.close();
