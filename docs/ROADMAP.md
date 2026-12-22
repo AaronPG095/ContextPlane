@@ -4,31 +4,21 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v9.0 (Era 9 Milestone 3 — Federated Workspace Intelligence; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
+- **Latest shipped:** v9.2.2 (Era 10 Milestone 1 — Stabilization & Live Wiring; fresh `repo-health` **GREEN** at `78499bb`; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
 
 ## Active Milestone
 
-### v9.0.1–v9.2 — Stabilization & Live Wiring (Era 10 Milestone 1)
+### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
 - **Status:** In Progress
-- **Goal:** Clear all Era 9 audit findings (1 P0, 3 P1, 1 P2) by restoring exact query evidence reconstruction, wiring scoped federation and working sets into live MCP/CLI paths, activating runtime consumption of `adaptive-default.ts`, and fixing `adw roadmap status` detection.
-- **Done when:** All 5 audit findings are closed and a fresh full-repo `repo-health` re-audit on clean `HEAD` returns **GREEN (0 P0, 0 P1)**.
-- [x] Phase 1 (v9.0.1) — Restore exact query evidence reconstruction in `run-compact.ts` & `structural-evidence.ts`: 100% exact reconstruction across repeated evidence, truncation, and continuation fixtures; [plan](plans/CGK-Plan-Era10-Phase1-Evidence-Integrity-2026-12.plan.md).
-- [x] Phase 2 (v9.1) — Wire `scoped-manifest.ts` and `working-sets.ts` into live MCP & CLI: both transports exercise scoped retrieval, lease handoff, and reuse; zero scope escapes, stale reuse, or conflicting ownership. [plan](plans/CGK-Plan-Era10-Phase2-Live-Federation-Working-Sets-2026-12.plan.md).
-- [x] Phase 3 (v9.2) — Runtime consumption of `adaptive-default.ts` & roadmap status hygiene: >= 45% weighted session token reduction, >= 50% warm-nav p95 reduction, zero regressions; missing/failed metrics fall back to baseline. [plan](plans/CGK-Plan-Era10-Phase3-Runtime-Adaptive-Defaults-2026-12.plan.md).
-- [x] Phase 3b (v9.2.1) — Wire remaining adaptive flags. [plan](plans/CGK-Plan-Era10-Phase3b-Wire-Remaining-Adaptive-Flags-2026-12.plan.md).
-- [x] Phase 3c (v9.2.2) — Fix task evaluation and bounded capture RSS CI blockers. [plan](plans/CGK-Plan-Era10-Phase3c-CI-Green-Blockers-2026-12.plan.md).
+- **Goal:** Lock determinism, incremental graph correctness, MCP/CLI semantic parity, and retrieval evaluation regressions.
+- **Done when:** 10-run replay equivalence, 100-sequence incremental vs clean rebuild parity, MCP/CLI shared fixture parity, and zero retrieval/task eval regressions all pass.
+- **Depends on:** v9.0.1–v9.2.2 (GREEN re-audit passed at `78499bb`)
+- [ ] Phase 4 (v9.3) — Deterministic replay fixtures (`test/replay-fixtures.test.ts`): 100% normalized output equivalence across 10 repeated runs. *(no plan yet)*
+- [ ] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences. *(no plan yet)*
+- [ ] Phase 6 (v9.5) — MCP & CLI semantic parity (`src/server.ts`, `src/cli.ts`): 100% parity across shared command fixtures (errors & continuation). *(no plan yet)*
+- [ ] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds. *(no plan yet)*
 
 ## Upcoming Milestones
-
-### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
-- **Status:** Planned
-- **Gate:** Requires Era 10 M1 GREEN `repo-health` re-audit.
-- **Goal:** Lock determinism, incremental graph correctness, MCP/CLI semantic parity, and retrieval evaluation regressions.
-- **Depends on:** v9.0.1–v9.2 (GREEN re-audit exit gate)
-- [ ] Phase 4 (v9.3) — Deterministic replay fixtures (`test/replay-fixtures.test.ts`): 100% normalized output equivalence across 10 repeated runs.
-- [ ] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences.
-- [ ] Phase 6 (v9.5) — MCP & CLI semantic parity (`src/server.ts`, `src/cli.ts`): 100% parity across shared command fixtures (errors & continuation).
-- [ ] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds.
 
 ### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
 - **Status:** Planned
@@ -40,6 +30,16 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers.
 
 ## Recently Shipped
+
+### v9.0.1–v9.2.2 — Stabilization & Live Wiring (Era 10 Milestone 1)
+- **Status:** Shipped
+- **Goal:** Clear all Era 9 audit findings (1 P0, 3 P1, 1 P2) by restoring exact query evidence reconstruction, wiring scoped federation and working sets into live MCP/CLI paths, activating runtime consumption of `adaptive-default.ts`, and fixing `adw roadmap status` detection.
+- **Done when:** All 5 audit findings are closed and a fresh full-repo `repo-health` re-audit on clean `HEAD` returns **GREEN (0 P0, 0 P1)** (passed at `78499bb`).
+- [x] Phase 1 (v9.0.1) — Restore exact query evidence reconstruction in `run-compact.ts` & `structural-evidence.ts`: 100% exact reconstruction across repeated evidence, truncation, and continuation fixtures; [plan](plans/CGK-Plan-Era10-Phase1-Evidence-Integrity-2026-12.plan.md).
+- [x] Phase 2 (v9.1) — Wire `scoped-manifest.ts` and `working-sets.ts` into live MCP & CLI: both transports exercise scoped retrieval, lease handoff, and reuse; zero scope escapes, stale reuse, or conflicting ownership. [plan](plans/CGK-Plan-Era10-Phase2-Live-Federation-Working-Sets-2026-12.plan.md).
+- [x] Phase 3 (v9.2) — Runtime consumption of `adaptive-default.ts` & roadmap status hygiene: >= 45% weighted session token reduction, >= 50% warm-nav p95 reduction, zero regressions; missing/failed metrics fall back to baseline. [plan](plans/CGK-Plan-Era10-Phase3-Runtime-Adaptive-Defaults-2026-12.plan.md).
+- [x] Phase 3b (v9.2.1) — Wire remaining adaptive flags. [plan](plans/CGK-Plan-Era10-Phase3b-Wire-Remaining-Adaptive-Flags-2026-12.plan.md).
+- [x] Phase 3c (v9.2.2) — Fix task evaluation and bounded capture RSS CI blockers. [plan](plans/CGK-Plan-Era10-Phase3c-CI-Green-Blockers-2026-12.plan.md).
 
 ### v8.8–v9.0 — Federated Workspace Intelligence (Era 9 Milestone 3)
 - **Status:** Shipped
