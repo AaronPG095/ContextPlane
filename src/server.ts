@@ -42,6 +42,7 @@ export interface GatekeeperServerOptions extends WorkspaceOptions {
   toolProfile?: 'full' | 'compact' | 'minimal' | 'batch';
   adaptiveBenchmarkMetrics?: AdaptiveWorkspaceBenchmarkMetrics;
   adaptiveOptOut?: boolean;
+  compressEvidence?: boolean;
 }
 
 export interface GatekeeperServerInstance {
@@ -129,13 +130,19 @@ export function createGatekeeperServer(
   const adaptivePolicy = resolveAdaptiveWorkspaceEngineDefaults(options.adaptiveBenchmarkMetrics, {
     optOut: options.adaptiveOptOut,
   });
-  const { defaultWorkspace, openSession, close } = createWorkspaceSessions(options);
+  const semantic = process.env.CONTEXTPLANE_SEMANTIC;
+  const { defaultWorkspace, openSession, close } = createWorkspaceSessions({
+    ...options,
+    hybridSearch: options.hybridSearch ?? (semantic === undefined
+      ? adaptivePolicy.config.boundedHybridRetrieval : ['1', 'true'].includes(semantic)),
+    incrementalIndexing: adaptivePolicy.config.incrementalIndexing,
+  });
 
   const { toolProfile = 'full' } = options;
   const createSession = (readOnly = false, primary = false): McpServer => {
     const { workspace, attach, release } = openSession();
     const id = primary ? options.sessionId?.trim() || newSessionId() : randomUUID();
-    const session = registerSession(workspace, readOnly, id, toolProfile, adaptivePolicy.config);
+    const session = registerSession(workspace, readOnly, id, toolProfile, adaptivePolicy.config, options.compressEvidence);
     const closeSession = attach(session.close.bind(session));
     session.close = primary ? close : closeSession;
     session.server.onclose = () => {
@@ -164,6 +171,7 @@ function registerSession({
 }: WorkspaceSession, readOnly: boolean, sessionId: string,
   profile: GatekeeperServerOptions['toolProfile'],
   adaptive: AdaptiveWorkspaceEngineConfig,
+  compressEvidence = false,
 ): McpServer {
   const minimal = profile === 'minimal';
   const compact = profile === 'compact';
@@ -231,6 +239,8 @@ function registerSession({
         sessionId,
         delta,
         query,
+        compressEvidence,
+        structuralEvidenceCompression: adaptive.structuralEvidenceCompression,
       }, 'mcp');
       rememberArtifact(result.artifact_id, ws.rootDir);
       await notify(extra.signal, () => server.server.sendResourceListChanged());

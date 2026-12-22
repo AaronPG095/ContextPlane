@@ -17,6 +17,7 @@ export interface WorkspaceOptions {
   indexTtlMs?: number;
   watch?: boolean;
   hybridSearch?: boolean;
+  incrementalIndexing?: boolean;
 }
 
 interface WorkspaceContext {
@@ -85,7 +86,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
       telemetryStore: wsTelemetryStore,
       index: new WorkspaceIndex(wsSymbolStore, wsRoot, indexTtlMs,
         options.watch && wsDbPath !== ':memory:' && !wsDbPath.startsWith('file::memory:')
-          ? resolve(wsDbPath) : undefined, contextEngine),
+          ? resolve(wsDbPath) : undefined, contextEngine, options.incrementalIndexing),
     };
   };
 

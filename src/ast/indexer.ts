@@ -92,9 +92,10 @@ function* walkSources(rootDir: string, dir: string, rules: GitignoreRule[]): Gen
 /** Index supported files as one snapshot, reusing ASTs for unchanged content. */
 export async function indexWorkspace(
   store: SymbolStore, rootDir: string, parsers?: Map<SupportedLang, Parser>, scip?: ScipSnapshot,
+  incrementalIndexing = true,
 ): Promise<IndexStats> {
   return refreshIndex(store, rootDir, walkSources(rootDir, rootDir, compileGitignore(rootDir)),
-    true, undefined, parsers, scip);
+    true, undefined, parsers, scip, incrementalIndexing);
 }
 
 /** Reconcile one watcher path, including a moved/removed directory, against the current filesystem. */
@@ -164,6 +165,7 @@ async function refreshIndex(
   subtree?: string,
   cachedParsers?: Map<SupportedLang, Parser>,
   scip?: ScipSnapshot,
+  incrementalIndexing = true,
 ): Promise<IndexStats> {
   const generation = store.getGeneration();
   const scipOnly = new Map(store.listScipOnlyFiles().map(({ rel_path, sha256 }) => [rel_path, sha256]));
@@ -198,7 +200,7 @@ async function refreshIndex(
       const reusable = !scipOnly.has(relPath) && existing?.ast_version === AST_INDEX_VERSION &&
         (existing.binding_import_path ?? undefined) === cacheKey;
       // Explicit refresh and watcher events must verify bytes even with preserved timestamps.
-      if (prune && !subtree && reusable && existing.stat_key === statKey) {
+      if (incrementalIndexing && prune && !subtree && reusable && existing.stat_key === statKey) {
         skipped += 1;
         continue;
       }

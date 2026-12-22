@@ -1,7 +1,7 @@
 ---
 title: Plan - Fix: Era10 Phase3b Wire Remaining Adaptive Flags
 ticket: local://CGK:CGK-Plan-Era10-Phase3b-Wire-Remaining-Adaptive-Flags-2026-12
-status: planned
+status: in-progress
 priority: high
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: patch
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era10-Phase3b-Wire-Remaining-Adaptive-Flags-2026-12
 agent: Codex
+branch: fix/v9.2.1-wire-remaining-adaptive-flags
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-22
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-610594d2
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: cb441a2b202a3c68310070b30f29c1dc008ae8d9c904b5d3ec82cbdc801bc267
 ---
 # Era10 Phase3b Wire Remaining Adaptive Flags
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: All six `adaptivePolicy.config` flags (`incrementalIndexing`, `boundedHybridRetrieval`, `structuralEvidenceCompression`, `adaptiveNavigation`, `scopedFederation`, `coordinatedWorkingSets`) are consumed at runtime with zero P0 regression (default `run_compact` remains 100% literal unless explicitly opted in AND policy allows compression) and tool-schema budgets remain <= 700 / <= 450 tokens. Targeted tests + typecheck + ratchet pass. Version bumped to 9.2.1.
+- [x] AC1: All six `adaptivePolicy.config` flags (`incrementalIndexing`, `boundedHybridRetrieval`, `structuralEvidenceCompression`, `adaptiveNavigation`, `scopedFederation`, `coordinatedWorkingSets`) are consumed at runtime with zero P0 regression (default `run_compact` remains 100% literal unless explicitly opted in AND policy allows compression) and tool-schema budgets remain <= 700 / <= 450 tokens. Targeted tests + typecheck + ratchet pass. Version bumped to 9.2.1. verified: 49/49 targeted tests including all six adaptive flags, literal evidence and schema budgets; typecheck passed; ratchet 11/11 passed; version 9.2.1
 
 ## Steps
 
-- [ ] Wire incrementalIndexing, boundedHybridRetrieval, and structuralEvidenceCompression into runtime paths, add tests, bump version to 9.2.1, and verify (AC1)
+- [x] Wire incrementalIndexing, boundedHybridRetrieval, and structuralEvidenceCompression into runtime paths, add tests, bump version to 9.2.1, and verify (AC1) verified: npm run typecheck passed; 49/49 targeted tests passed (adaptive-default, structural-evidence, conformance, mcp-server); ratchet 11/11 passed; full/compact budgets pass; version 9.2.1
 
 ## Risks
 
@@ -49,3 +58,4 @@ Aaron approved looping through all remaining Era 10 work via `codex exec`.
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-22 17:54 UTC, Gemini (review: pass): Independent read-only review passed: all 6 adaptive flags wired at runtime, default run_compact stays 100% literal, opt-in compression lossless, full (699<=700) & compact (443<=450) schema budgets pass, 49/49 tests and typecheck passed [reviewer: subagent-610594d2]

@@ -25,6 +25,8 @@ adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_r
 
 The adaptive batch profile also exposes `adaptive_navigation`, `federation_lookup` and `working_set` (writable sessions only for coordination). Supply `adaptiveBenchmarkMetrics` to `createGatekeeperServer`, or set `CONTEXTPLANE_ADAPTIVE_BENCHMARK_METRICS` to a JSON object in stdio mode. The metrics must report `weightedSessionTokenCostDropPct` of at least 45, `warmNavigationP95DropPct` of at least 50, and `regressionCount` of zero. Missing or failing metrics select baseline. Set `adaptiveOptOut: true` or `CONTEXTPLANE_ADAPTIVE_OPT_OUT=1` to opt out. The server handle exposes the resolved `adaptivePolicy`.
 
+The adaptive policy enables metadata-based incremental indexing and hybrid search by default. Baseline on-demand indexing verifies file contents before reusing ASTs. Explicit `hybridSearch` or `CONTEXTPLANE_SEMANTIC` settings override the policy's retrieval default. To opt in to structural evidence dictionaries, pass `compressEvidence: true` to `createGatekeeperServer` with passing adaptive metrics. Default `run_compact` evidence remains literal.
+
 Pass the same federation or working-set JSON request to `contextplane federation <request.json>` or `contextplane working-set <request.json>`. For example, a scoped lookup request is:
 
 ```json
