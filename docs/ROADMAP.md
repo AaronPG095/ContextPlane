@@ -8,11 +8,34 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Active Milestone
 
-- None currently active.
+### v9.0.1–v9.2 — Stabilization & Live Wiring (Era 10 Milestone 1)
+- **Status:** In Progress
+- **Goal:** Clear all Era 9 audit findings (1 P0, 3 P1, 1 P2) by restoring exact query evidence reconstruction, wiring scoped federation and working sets into live MCP/CLI paths, activating runtime consumption of `adaptive-default.ts`, and fixing `adw roadmap status` detection.
+- **Done when:** All 5 audit findings are closed and a fresh full-repo `repo-health` re-audit on clean `HEAD` returns **GREEN (0 P0, 0 P1)**.
+- [ ] Phase 1 (v9.0.1) — Restore exact query evidence reconstruction in `run-compact.ts` & `structural-evidence.ts`: 100% exact reconstruction across repeated evidence, truncation, and continuation fixtures; full suite green. *(no plan yet)*
+- [ ] Phase 2 (v9.1) — Wire `scoped-manifest.ts` and `working-sets.ts` into live MCP & CLI: both transports exercise scoped retrieval, lease handoff, and reuse; zero scope escapes, stale reuse, or conflicting ownership. *(no plan yet)*
+- [ ] Phase 3 (v9.2) — Runtime consumption of `adaptive-default.ts` & roadmap status hygiene: >= 45% weighted session token reduction, >= 50% warm-nav p95 reduction, zero regressions; missing/failed metrics fall back to baseline; fresh GREEN re-audit. *(no plan yet)*
 
 ## Upcoming Milestones
 
-None seeded yet — pending Era 10 selection.
+### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
+- **Status:** Planned
+- **Gate:** Requires Era 10 M1 GREEN `repo-health` re-audit.
+- **Goal:** Lock determinism, incremental graph correctness, MCP/CLI semantic parity, and retrieval evaluation regressions.
+- **Depends on:** v9.0.1–v9.2 (GREEN re-audit exit gate)
+- [ ] Phase 4 (v9.3) — Deterministic replay fixtures (`test/replay-fixtures.test.ts`): 100% normalized output equivalence across 10 repeated runs.
+- [ ] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences.
+- [ ] Phase 6 (v9.5) — MCP & CLI semantic parity (`src/server.ts`, `src/cli.ts`): 100% parity across shared command fixtures (errors & continuation).
+- [ ] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds.
+
+### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
+- **Status:** Planned
+- **Gate:** Requires Era 10 M2 completion.
+- **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
+- **Depends on:** v9.3–v9.6
+- [ ] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results.
+- [ ] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage.
+- [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers.
 
 ## Recently Shipped
 
