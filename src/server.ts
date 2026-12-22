@@ -247,6 +247,7 @@ function registerSession({
       await reportProgress(extra, 2, 'Output stored');
       return {
         content: [{ type: 'text', text }],
+        ...(result.exit_code !== 0 ? { isError: true } : {}),
       };
     }),
   );

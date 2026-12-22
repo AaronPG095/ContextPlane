@@ -117,7 +117,7 @@ describe('structural evidence compression', () => {
             artifact_id: result.artifact_id, query, cursor: footer[1],
           }, surface);
           expect(next.length).toBeLessThanOrEqual(12_000);
-          page = surface === 'mcp' ? next.slice(next.indexOf('\n') + 1) : next;
+          page = next.slice(next.indexOf('\n') + 1);
         }
         expect(reconstructed).toBe(rows.map((row, i) => `*L${i + 1}: ${row}`).join('\n'));
         expect(text.length).toBeLessThanOrEqual(12_000);
@@ -145,7 +145,7 @@ describe('structural evidence compression', () => {
         await instance.server.connect(right);
         await client.connect(left);
         const response = await client.callTool({ name: 'run_compact', arguments: { command, query } });
-        expect(response.isError).toBeFalsy();
+        expect(response.isError).toBe(true);
         const text = (response.content as Array<{ text: string }>)[0].text;
         const summary = text.slice(text.indexOf('\n') + 1);
         const compressed = active && compressEvidence === true;
