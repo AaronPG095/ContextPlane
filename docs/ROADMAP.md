@@ -10,6 +10,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 ## Active Milestone
 
 ### v8.4–v8.7 — Incremental Workspace & Bounded Precision (Era 9 Milestone 2)
+- [ ] Era9 Phase9 Coordinated Agent Working Sets *(in progress)* — `docs/plans/CGK-Plan-Era9-Phase9-Coordinated-Agent-Working-Sets-2026-12.plan.md`
 - [ ] Era9 Phase8 Scoped Repository Federation *(in progress)* — `docs/plans/CGK-Plan-Era9-Phase8-Scoped-Repository-Federation-2026-12.plan.md`
 - [x] Era9 Phase7 Adaptive Multi-Step Navigation — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
 
@@ -33,7 +34,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Depends on:** v8.4–v8.7
 - **Done when:** Weighted session token cost drops >= 45% and warm navigation p95 drops >= 50% with zero regression.
 - [x] Phase 8 (v8.8) — Scoped Repository Federation: explicit root manifests, repo-qualified evidence IDs, and optional SCIP enrichment.
-- [ ] Phase 9 (v8.9) — Coordinated Agent Working Sets: shared validated evidence metadata, lease-aware handoffs, >= 40% lower duplicate retrieval tokens across 3 agents.
+- [x] Phase 9 (v8.9) — Coordinated Agent Working Sets: shared validated evidence metadata, lease-aware handoffs, >= 40% lower duplicate retrieval tokens across 3 agents.
 - [ ] Phase 10 (v9.0) — Adaptive Workspace Engine Default
 
 ## Recently Shipped
