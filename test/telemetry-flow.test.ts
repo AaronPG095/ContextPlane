@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it } from 'vitest';
+import { countTelemetryTokens } from '../src/budget/token-counter.js';
 import { createGatekeeperServer } from '../src/server.js';
 import { ArtifactStore } from '../src/store/artifacts.js';
 import { openDatabase } from '../src/store/db.js';
@@ -23,8 +24,8 @@ it.each([
   const rawChars = lines.reduce((sum, line) => sum + line.length + 1, 0);
   const rawBytes = lines.reduce((sum, line) => sum + Buffer.byteLength(line) + 1, 0);
   const dbPaths: string[] = [];
-  const runs: number[] = [];
-  const fetches: number[] = [];
+  const runs: string[] = [];
+  const fetches: string[][] = [];
   try {
     for (const surface of ['cli', 'mcp']) {
       const root = join(tmp, surface);
@@ -58,13 +59,13 @@ it.each([
           raw_chars: rawChars, raw_bytes: rawBytes,
         });
         expect(run.length > rawChars).toBe(inflated);
-        runs.push(run.length);
+        runs.push(run);
 
         const first = await cli('fetch', artifact, '--range', '1-1');
         const second = await call('fetch_chunk', { artifact_id: artifact, line_range: '2-2' });
         expect(first).toContain(lines[0]);
         expect(second).toContain(lines[1]);
-        fetches.push(first.length + second.length);
+        fetches.push([first, second]);
 
         const events = instance.db.prepare(`
           SELECT tool, baseline_chars, returned_chars, artifact_id, measurement
@@ -94,25 +95,33 @@ it.each([
     }
 
     const fleet = aggregateStats(dbPaths);
-    const total = (calls: number, baselineChars: number, returnedChars: number) => ({
+    const rawText = `${lines.join('\n')}\n`;
+    const rawTokens = countTelemetryTokens(rawText, rawChars);
+    const total = (calls: number, baselineChars: number, returnedChars: number, baselineTokens: number, returnedTokens: number) => ({
       calls, baselineChars, returnedChars,
-      baselineTokens: baselineChars / 4,
-      returnedTokens: returnedChars / 4,
-      savedTokens: (baselineChars - returnedChars) / 4,
+      baselineTokens,
+      returnedTokens,
+      savedTokens: baselineTokens - returnedTokens,
     });
+    const runTokens = runs.map((text) => countTelemetryTokens(text));
+    const fetchTokens = fetches.map(([a, b]) => countTelemetryTokens(a) + countTelemetryTokens(b));
+    const runChars = runs[0].length + runs[1].length;
+    const fetchChars = fetches[0][0].length + fetches[0][1].length + fetches[1][0].length + fetches[1][1].length;
     for (const [i, repo] of fleet.repos.entries()) {
-      expect(repo).toMatchObject(total(3, rawChars, runs[i] + fetches[i]));
-      expect(repo.byRule).toMatchObject([{ rule: 'generic', ...total(3, rawChars, runs[i] + fetches[i]) }]);
+      const repoReturnedChars = runs[i].length + fetches[i][0].length + fetches[i][1].length;
+      const repoReturnedTokens = runTokens[i] + fetchTokens[i];
+      expect(repo).toMatchObject(total(3, rawChars, repoReturnedChars, rawTokens, repoReturnedTokens));
+      expect(repo.byRule).toMatchObject([{ rule: 'generic', ...total(3, rawChars, repoReturnedChars, rawTokens, repoReturnedTokens) }]);
       expect(repo.genericCalls).toBe(1);
     }
-    const runChars = runs[0] + runs[1];
-    const fetchChars = fetches[0] + fetches[1];
+    const totalRunTokens = runTokens[0] + runTokens[1];
+    const totalFetchTokens = fetchTokens[0] + fetchTokens[1];
     expect(fleet.byTool).toMatchObject([
-      { tool: 'fetch_chunk', ...total(4, 0, fetchChars) },
-      { tool: 'run_compact', ...total(2, rawChars * 2, runChars) },
+      { tool: 'fetch_chunk', ...total(4, 0, fetchChars, 0, totalFetchTokens) },
+      { tool: 'run_compact', ...total(2, rawChars * 2, runChars, rawTokens * 2, totalRunTokens) },
     ]);
-    expect(fleet.byRule).toMatchObject([{ rule: 'generic', ...total(6, rawChars * 2, runChars + fetchChars) }]);
-    expect(fleet).toMatchObject(total(6, rawChars * 2, runChars + fetchChars));
+    expect(fleet.byRule).toMatchObject([{ rule: 'generic', ...total(6, rawChars * 2, runChars + fetchChars, rawTokens * 2, totalRunTokens + totalFetchTokens) }]);
+    expect(fleet).toMatchObject(total(6, rawChars * 2, runChars + fetchChars, rawTokens * 2, totalRunTokens + totalFetchTokens));
     if (inflated) expect(fleet.savedPct).toBeLessThan(0);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
