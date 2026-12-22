@@ -8,6 +8,9 @@ import { openDatabase } from '../src/store/db.js';
 import { TelemetryStore } from '../src/store/telemetry.js';
 import { measuredFetchChunk, measuredRunCompact } from '../src/tools/measured-artifacts.js';
 import { runCompact } from '../src/tools/run-compact.js';
+import { createGatekeeperServer } from '../src/server.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
 const path = 'C:\\workspaces\\commerce-platform\\packages\\checkout\\src\\services\\payment-provider.ts';
 const diagnostic = 'error TS2345: Argument of type "PaymentRequest" is not assignable to parameter of type "ValidatedPaymentRequest".';
@@ -124,4 +127,36 @@ describe('structural evidence compression', () => {
       db.close();
     }
   });
+
+  it.each([[true, undefined], [true, false], [false, true], [true, true]] as const)(
+    'gates live compression (adaptive=%s, opt-in=%s)', async (active, compressEvidence) => {
+      const command = 'tsc --noEmit';
+      const query = 'commerce';
+      const rows = lines.slice(0, 24);
+      const execution = vi.spyOn(runner, 'runCommand').mockResolvedValue({
+        command, cwd: process.cwd(), exitCode: 1, durationMs: 1,
+        lines: rows.map(text => ({ stream: 'stderr' as const, text })),
+      });
+      const instance = createGatekeeperServer({ dbPath: ':memory:', compressEvidence,
+        adaptiveBenchmarkMetrics: active ? { weightedSessionTokenCostDropPct: 45, warmNavigationP95DropPct: 50, regressionCount: 0 } : undefined });
+      const client = new Client({ name: 'compression-gate-test', version: '1' });
+      const [left, right] = InMemoryTransport.createLinkedPair();
+      try {
+        await instance.server.connect(right);
+        await client.connect(left);
+        const response = await client.callTool({ name: 'run_compact', arguments: { command, query } });
+        expect(response.isError).toBeFalsy();
+        const text = (response.content as Array<{ text: string }>)[0].text;
+        const summary = text.slice(text.indexOf('\n') + 1);
+        const compressed = active && compressEvidence === true;
+        expect(summary.startsWith('[structural evidence:')).toBe(compressed);
+        const expanded = expandStructuralEvidence(summary);
+        const marker = `[matches query=${JSON.stringify(query)}]\n`;
+        expect(expanded.slice(expanded.indexOf(marker) + marker.length)).toBe(rows.map((row, i) => `*L${i + 1}: ${row}`).join('\n'));
+      } finally {
+        await client.close();
+        await instance.close();
+        execution.mockRestore();
+      }
+    });
 });

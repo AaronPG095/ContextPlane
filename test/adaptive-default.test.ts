@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as indexer from '../src/ast/indexer.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { encode } from 'gpt-tokenizer/encoding/o200k_base';
@@ -75,6 +79,38 @@ describe('live adaptive workspace policy', () => {
     } finally {
       await client.close();
       await instance.close();
+    }
+  });
+
+  it.each([
+    [true, undefined, undefined, true],
+    [false, undefined, undefined, false],
+    [true, '0', undefined, false],
+    [false, '1', undefined, true],
+    [true, '1', false, false],
+    [false, '0', true, true],
+  ] as const)('wires indexing and retrieval (adaptive=%s, env=%s, option=%s)', async (active, env, hybridSearch, hybrid) => {
+    const rootDir = mkdtempSync(join(tmpdir(), 'cgk-adaptive-'));
+    writeFileSync(join(rootDir, 'account.ts'), 'export function removeCredentials() {}');
+    vi.stubEnv('CONTEXTPLANE_SEMANTIC', env);
+    const index = vi.spyOn(indexer, 'indexWorkspace');
+    const instance = createGatekeeperServer({ rootDir, dbPath: ':memory:', hybridSearch,
+      adaptiveBenchmarkMetrics: active ? passingMetrics : undefined });
+    const client = new Client({ name: 'adaptive-runtime-test', version: '1' });
+    const [left, right] = InMemoryTransport.createLinkedPair();
+    try {
+      await instance.server.connect(right);
+      await client.connect(left);
+      const result = await client.callTool({ name: 'repo_map', arguments: { query: 'delete credentials' } });
+      expect(result.isError).toBeFalsy();
+      expect(index).toHaveBeenCalledWith(instance.symbolStore, rootDir, undefined, undefined, active);
+      expect(instance.symbolStore.searchSymbols('delete credentials').some(hit => hit.qualified_name === 'removeCredentials')).toBe(hybrid);
+    } finally {
+      await client.close();
+      await instance.close();
+      index.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(rootDir, { recursive: true, force: true });
     }
   });
 });

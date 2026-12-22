@@ -16,6 +16,7 @@ export class WorkspaceIndex {
     private readonly ttlMs: number,
     watchDbPath?: string,
     engine?: UnifiedContextEngine,
+    readonly incrementalIndexing = true,
   ) {
     // A snapshot can commit before receipt storage fails. Retry on the next access.
     const invalidate = engine && ((files: string[]) => {
@@ -49,7 +50,7 @@ export class WorkspaceIndex {
     if (this.inFlight) return this.inFlight;
     if (this.lastIndexedAt !== undefined && Date.now() - this.lastIndexedAt < this.ttlMs) return;
 
-    this.inFlight = indexWorkspace(this.store, this.rootDir)
+    this.inFlight = indexWorkspace(this.store, this.rootDir, undefined, undefined, this.incrementalIndexing)
       .then(() => { this.lastIndexedAt = Date.now(); })
       .finally(() => { this.inFlight = undefined; });
     return this.inFlight;
