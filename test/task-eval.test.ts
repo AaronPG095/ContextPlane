@@ -56,12 +56,12 @@ test('task evaluation charges cold discovery, arguments, responses and recovery 
     const retry = result.category === 'edit';
     expect(result.retry).toBe(retry);
     expect(result.breakdown).toEqual({
-      discovery: 778, arguments: 11, responses: 75, recovery: retry ? 7 + 38 : 0,
+      discovery: 699, arguments: 11, responses: 75, recovery: retry ? 7 + 38 : 0,
     });
-    expect(result.tokenCost).toBe(retry ? 909 : 864);
+    expect(result.tokenCost).toBe(retry ? 830 : 785);
   }
-  expect(report.totalTokens).toBe(3501);
-  expect(report.costPerSuccessfulTask).toBe(3501 / 4);
+  expect(report.totalTokens).toBe(3185);
+  expect(report.costPerSuccessfulTask).toBe(3185 / 4);
   expect(report.liveBaseline).toHaveLength(4);
   expect(report.unified).toHaveLength(4);
   let legacyTotal = 0;
@@ -73,7 +73,7 @@ test('task evaluation charges cold discovery, arguments, responses and recovery 
     for (const result of [baseline, task]) {
       const cost = result.breakdown;
       expect(result.success).toBe(true);
-      expect(cost.discovery).toBe(778);
+      expect(cost.discovery).toBe(699);
       expect(cost.arguments).toBeGreaterThan(0);
       expect(cost.responses).toBeGreaterThan(0);
       expect(cost.recovery > 0).toBe(result.retry);

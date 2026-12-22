@@ -211,10 +211,11 @@ test('server activates the unified engine by default and supports explicit legac
   }
 });
 
-test('focused search preserves small previews and falls back when matches exceed the budget', () => {
+test('focused search preserves small previews and prioritizes complete matches over large previews', () => {
   const engine = create();
   const large = 'symbol '.repeat(400);
   expect(engine.focusSearch('id', 1, 'match', 'preview')).toBe('preview\nmatch');
   expect(engine.focusSearch('id', 1, large, 'preview')).toBe('preview\n' + large);
   expect(engine.focusSearch('id', 1, 'match', large)).toBe('[search preview omitted; use fetch_chunk]\nmatch');
+  expect(engine.focusSearch('id', 1, large, large)).toBe('[search preview omitted; use fetch_chunk]\n' + large);
 });

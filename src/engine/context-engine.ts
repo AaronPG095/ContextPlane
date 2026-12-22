@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { assembleTaskPacket, type TaskCandidate, type TaskType } from '../budget/allocator.js';
+import { countExactTokens } from '../budget/token-counter.js';
 import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/handoff.js';
 import { deliverWithDeltaFallback, rememberHandoff } from '../evidence/delta.js';
 import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
@@ -56,10 +57,11 @@ export class UnifiedContextEngine {
     const agent = searchKey ? 'search-' + createHash('sha256').update(searchKey).digest('hex') : randomUUID();
     const base = { source: searchKey ? agent : artifact, revision: 1, startLine: 1, endLine: lines, policyName: 'lexical_tight' } as const;
     try {
+      // Complete focused evidence is mandatory, including matches above the preview budget.
       const packet = this.assemble(agent, 'lookup', [
         { ...base, id: 'matches', kind: 'definition', text: matches },
         { ...base, id: 'preview', kind: 'reference', text: preview },
-      ], 256);
+      ], Math.max(256, countExactTokens(matches)));
       const notice = '[search preview omitted; use fetch_chunk]';
       if (preview.length > notice.length && packet.selected.length === 1 && packet.selected[0].id === 'matches') {
         return notice + '\n' + matches;
