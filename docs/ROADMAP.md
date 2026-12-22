@@ -4,32 +4,34 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v9.2.2 (Era 10 Milestone 1 — Stabilization & Live Wiring; fresh `repo-health` **GREEN** at `78499bb`; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
+- **Latest shipped:** v9.6.0 (Era 10 Milestone 2 — Reliability, Parity & Evals; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
 
 ## Active Milestone
 
-### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
+### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
 - **Status:** In Progress
+- **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
+- **Done when:** 10x corpus warm-query p95 <= 2x baseline with identical results, 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage, and 3 consecutive clean verification runs with all prior gates retained, a fresh GREEN re-audit, and zero blockers.
+- **Depends on:** v9.3–v9.6
+- [ ] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results. *(no plan yet)*
+- [ ] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage. *(no plan yet)*
+- [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers. *(no plan yet)*
+
+## Upcoming Milestones
+
+- None currently planned.
+
+## Recently Shipped
+
+### v9.3–v9.6 — Reliability, Parity & Evals (Era 10 Milestone 2)
+- **Status:** Shipped
 - **Goal:** Lock determinism, incremental graph correctness, MCP/CLI semantic parity, and retrieval evaluation regressions.
 - **Done when:** 10-run replay equivalence, 100-sequence incremental vs clean rebuild parity, MCP/CLI shared fixture parity, and zero retrieval/task eval regressions all pass.
 - **Depends on:** v9.0.1–v9.2.2 (GREEN re-audit passed at `78499bb`)
 - [x] Phase 4 (v9.3) — Deterministic replay fixtures (`test/replay-fixtures.test.ts`): 100% normalized output equivalence across 10 repeated runs. [plan](plans/CGK-Plan-Era10-Phase4-Deterministic-Replay-Fixtures-2026-12.plan.md).
 - [x] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences. [plan](plans/CGK-Plan-Era10-Phase5-Incremental-Graph-Invalidation-2026-12.plan.md).
 - [x] Phase 6 (v9.5) — MCP & CLI semantic parity (`src/server.ts`, `src/cli.ts`): 100% parity across shared command fixtures (errors & continuation). [plan](plans/CGK-Plan-Era10-Phase6-MCP-CLI-Semantic-Parity-2026-12.plan.md).
-- [ ] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds. *(no plan yet)*
-
-## Upcoming Milestones
-
-### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
-- **Status:** Planned
-- **Gate:** Requires Era 10 M2 completion.
-- **Goal:** Validate 10x corpus scaling, randomized lease coordination, and v10.0 release qualification.
-- **Depends on:** v9.3–v9.6
-- [ ] Phase 8 (v9.7) — Indexing & symbol-store scaling (`src/ast/indexer.ts`): at 10x corpus size, warm-query p95 <= 2x baseline with identical expected results.
-- [ ] Phase 9 (v9.8–v9.9) — Randomized lease & federation hardening: 1,000 randomized lease transitions with zero double ownership, stale reuse, or cross-repo leakage.
-- [ ] Phase 10 (v10.0) — Release qualification: 3 consecutive clean verification runs, all prior gates retained, fresh GREEN re-audit, zero blockers.
-
-## Recently Shipped
+- [x] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds. [plan](plans/CGK-Plan-Era10-Phase7-Retrieval-Task-Eval-Ratchet-2026-12.plan.md).
 
 ### v9.0.1–v9.2.2 — Stabilization & Live Wiring (Era 10 Milestone 1)
 - **Status:** Shipped
