@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { indexWorkspace } from '../src/ast/indexer.js';
 import { openDatabase } from '../src/store/db.js';
-import { reciprocalRankFusion } from '../src/store/semantic.js';
+import { reciprocalRankFusion, RRF_WINDOW, SEMANTIC_CANDIDATE_CAP } from '../src/store/semantic.js';
 import { SymbolStore } from '../src/store/symbols.js';
 
 function saveSymbol(store: SymbolStore, relPath: string, name: string, docstring = ''): void {
@@ -22,6 +22,52 @@ describe('hybrid symbol retrieval', () => {
     expect(reciprocalRankFusion(['lexical', 'both', 'both'], ['semantic', 'both']))
       .toEqual(['both', 'lexical', 'semantic']);
     expect(reciprocalRankFusion([], ['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it('only fuses candidates inside each fixed rank window', () => {
+    const lexical = Array.from({ length: RRF_WINDOW }, (_, i) => `lexical-${i}`);
+    const semantic = Array.from({ length: RRF_WINDOW }, (_, i) => `semantic-${i}`);
+    const hits = reciprocalRankFusion([...lexical, 'outside'], [...semantic, 'outside']);
+    expect(hits).toHaveLength(2 * RRF_WINDOW);
+    expect(hits.slice(0, 4)).toEqual(['lexical-0', 'semantic-0', 'lexical-1', 'semantic-1']);
+    expect(hits).not.toContain('outside');
+  });
+
+  it('caps scored candidates and protects late exact matches against fusion', () => {
+    const db = openDatabase(':memory:');
+    try {
+      const store = new SymbolStore(db, true);
+      saveSymbol(store, 'src/a.ts', 'audit', 'authentication');
+      const fileId = db.prepare("SELECT id FROM files WHERE rel_path = 'src/a.ts'").get()!.id;
+      const insert = db.prepare(`
+        INSERT INTO symbols(file_id, name, qualified_name, kind, signature, docstring,
+          is_exported, start_line, end_line)
+        VALUES (?, ?, ?, 'function', ?, ?, 1, ?, ?)
+      `);
+      db.exec('BEGIN');
+      for (let i = 0; i < 2500; i++) {
+        const name = `audit${i}`;
+        insert.run(fileId, name, name, `function ${name}()`,
+          i < 500 ? 'authentication' : 'checksum', i + 2, i + 2);
+      }
+      db.exec('COMMIT');
+      saveSymbol(store, 'src/z.ts', 'authentication');
+      saveSymbol(store, 'src/z2.ts', 'verifyCredentials');
+      saveSymbol(store, 'other/z.ts', 'authentication');
+
+      const start = performance.now();
+      const hits = store.searchSymbols('authentication', 5, 'src');
+      expect(hits[0].qualified_name).toBe('authentication');
+      expect(hits.every(hit => hit.rel_path.startsWith('src/'))).toBe(true);
+      expect(Number(db.prepare('SELECT COUNT(*) AS count FROM symbol_embeddings_v1').get()!.count))
+        .toBe(SEMANTIC_CANDIDATE_CAP);
+      expect(store.searchSymbols('authentication', 5, 'src')).toEqual(hits);
+      expect(performance.now() - start).toBeLessThan(1000);
+      expect(store.searchSymbols('authentication', 5, 'src/z2.ts').map(hit => hit.qualified_name))
+        .toEqual(['verifyCredentials']);
+    } finally {
+      db.close();
+    }
   });
 
   it('fuses BM25 and local concept similarity for existing symbols, scoped to indexed paths', () => {

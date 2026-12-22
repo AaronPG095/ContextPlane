@@ -743,8 +743,8 @@ export class SymbolStore {
     const scopeParams = prefix ? [prefix, `${prefix}/`, `${prefix}/`] : [];
 
     if (policy?.semantic ?? this.hybrid) {
-      const hits = hybridSearch(this.db, trimmed, max, scope, scopeParams);
-      if (hits.length > 0) return rank(hits);
+      const hits = hybridSearch(this.db, trimmed, max, scope, scopeParams, rank);
+      if (hits.length > 0) return hits;
     }
 
     if (ftsQuery) {
