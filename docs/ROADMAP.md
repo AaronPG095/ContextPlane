@@ -4,24 +4,15 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v9.0 (Era 9 Milestone 3 — Federated Workspace Intelligence; pending npm releases `6.0.0`, `7.0.0`, `8.0.0`; latest git tag `v0.9.0`).
+- **Latest shipped:** v9.0 (Era 9 Milestone 3 — Federated Workspace Intelligence; `contextplane@9.0.0` published on npm; latest git tag `v0.9.0`).
 
 ## Active Milestone
 
-### v8.4–v8.7 — Incremental Workspace & Bounded Precision (Era 9 Milestone 2)
-- [x] Era9 Phase7 Adaptive Multi-Step Navigation — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
+- None currently active.
 
-- [x] ADW Universal Workflow Sync — `docs/plans/CGK-Plan-ADW-Universal-Workflow-Sync-2026-12.plan.md`
-- **Status:** Shipped
-- **Goal:** Add warm-start incremental workspace indexing, bounded hybrid retrieval, structural evidence compression, and adaptive multi-step navigation.
-- **Done when:** Hybrid p95 latency drops >= 60%, nDCG@5 improves >= 15%, response tokens drop >= 35%, and MCP round trips drop >= 30% in task evals.
-- **Depends on:** v8.1–v8.3 (Era 9 Milestone 1)
-- [x] **CI fix:** Updated `test/telemetry-flow.test.ts` to assert exact `o200k_base` `countTelemetryTokens` values instead of legacy `chars/4` estimates.
-- [x] Phase 4 (v8.4) — Incremental Workspace Indexing: warm-start dirty-journal indexing and selective dependency invalidation — `docs/plans/CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12.plan.md`
-- [x] Phase 5 (v8.5) — Bounded Hybrid Retrieval: indexed semantic candidates and bounded RRF windows — `docs/plans/CGK-Plan-Era9-Phase5-Bounded-Hybrid-Retrieval-2026-12.plan.md`
-- [x] Phase 6 (v8.6) — Structural Evidence Compression: compress repeated paths, diagnostics, and stack traces with recoverable references — `docs/plans/CGK-Plan-Era9-Phase6-Structural-Evidence-Compression-2026-12.plan.md`
-- [x] Phase 7 (v8.7) — Adaptive Multi-Step Navigation: strategy selection using intent, confidence, and remaining budget — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
-- [x] Canonical Roadmap Migration — `docs/plans/CGK-Plan-Canonical-Roadmap-Migration-2026-12.plan.md`
+## Upcoming Milestones
+
+None seeded yet — pending Era 10 selection.
 
 ## Recently Shipped
 
@@ -33,6 +24,19 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - [x] Phase 8 (v8.8) — Scoped Repository Federation: explicit root manifests, repo-qualified evidence IDs, and optional SCIP enrichment.
 - [x] Phase 9 (v8.9) — Coordinated Agent Working Sets: shared validated evidence metadata, lease-aware handoffs, >= 40% lower duplicate retrieval tokens across 3 agents.
 - [x] Phase 10 (v9.0) — Adaptive Workspace Engine Default — `docs/plans/CGK-Plan-Era9-Phase10-Adaptive-Workspace-Engine-Default-2026-12.plan.md`
+
+### v8.4–v8.7 — Incremental Workspace & Bounded Precision (Era 9 Milestone 2)
+- **Status:** Shipped
+- **Goal:** Add warm-start incremental workspace indexing, bounded hybrid retrieval, structural evidence compression, and adaptive multi-step navigation.
+- **Done when:** Hybrid p95 latency drops >= 60%, nDCG@5 improves >= 15%, response tokens drop >= 35%, and MCP round trips drop >= 30% in task evals.
+- **Depends on:** v8.1–v8.3 (Era 9 Milestone 1)
+- [x] **CI fix:** Updated `test/telemetry-flow.test.ts` to assert exact `o200k_base` `countTelemetryTokens` values instead of legacy `chars/4` estimates.
+- [x] Phase 4 (v8.4) — Incremental Workspace Indexing: warm-start dirty-journal indexing and selective dependency invalidation — `docs/plans/CGK-Plan-Era9-Phase4-Incremental-Workspace-Indexing-2026-12.plan.md`
+- [x] Phase 5 (v8.5) — Bounded Hybrid Retrieval: indexed semantic candidates and bounded RRF windows — `docs/plans/CGK-Plan-Era9-Phase5-Bounded-Hybrid-Retrieval-2026-12.plan.md`
+- [x] Phase 6 (v8.6) — Structural Evidence Compression: compress repeated paths, diagnostics, and stack traces with recoverable references — `docs/plans/CGK-Plan-Era9-Phase6-Structural-Evidence-Compression-2026-12.plan.md`
+- [x] Phase 7 (v8.7) — Adaptive Multi-Step Navigation: strategy selection using intent, confidence, and remaining budget — `docs/plans/CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12.plan.md`
+- [x] Canonical Roadmap Migration — `docs/plans/CGK-Plan-Canonical-Roadmap-Migration-2026-12.plan.md`
+- [x] ADW Universal Workflow Sync — `docs/plans/CGK-Plan-ADW-Universal-Workflow-Sync-2026-12.plan.md`
 
 ### v8.1–v8.3 — Measurement, Stability & Warm Continuity (Era 9 Milestone 1)
 - **Status:** Shipped
