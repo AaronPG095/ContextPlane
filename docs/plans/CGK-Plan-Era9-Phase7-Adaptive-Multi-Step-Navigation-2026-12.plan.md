@@ -1,7 +1,7 @@
 ---
 title: Plan - Feature: Era9 Phase7 Adaptive Multi-Step Navigation
 ticket: local://CGK:CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12
-status: planned
+status: in-progress
 priority: medium
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era9-Phase7-Adaptive-Multi-Step-Navigation-2026-12
 agent: Codex
+branch: feat/v8.7-adaptive-multistep-navigation
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-22
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-6cfedd1d
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: dd33ad35e10092b9493ed77395167df4cd516925a743a58fb534c2c91da320ab
 ---
 # Era9 Phase7 Adaptive Multi-Step Navigation
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Deterministic adaptive navigation selector chooses strategies from intent, confidence, and remaining budget, reducing MCP round trips by >= 30% on a multi-step navigation fixture while respecting budget caps. Typecheck, targeted Vitest tests, version bump (8.7.0), and roadmap checkbox pass.
+- [x] AC1: Deterministic adaptive navigation selector chooses strategies from intent, confidence, and remaining budget, reducing MCP round trips by >= 30% on a multi-step navigation fixture while respecting budget caps. Typecheck, targeted Vitest tests, version bump (8.7.0), and roadmap checkbox pass. verified(test): Typecheck and build passed; targeted Vitest 15/15 passed; actual MCP navigation fixture 4 to 1 calls (75% reduction); exact token budget and fallback tests passed; v8.7.0 and Phase 7 roadmap updated
 
 ## Steps
 
-- [ ] Implement adaptive navigation module, integrate with routing/navigation surface, add tests, bump version to 8.7.0, update roadmap, and verify (AC1)
+- [x] Implement adaptive navigation module, integrate with routing/navigation surface, add tests, bump version to 8.7.0, update roadmap, and verify (AC1) verified(test): Implemented and verified: typecheck/build passed, targeted Vitest 15/15, 75% fewer MCP round trips
 
 ## Risks
 
@@ -49,3 +58,5 @@ Aaron approved looping through all remaining roadmap work via `codex exec`.
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-22 15:53 UTC, Codex (handoff): Done: Adaptive navigation v8.7.0 implemented; typecheck/build and 15 targeted tests passed; 75% fewer fixture MCP calls; all plan items ticked; Next: Host shell stages changes, performs independent review, and handles git/PR workflow; Open: none; Tree: 9 dirty file(s)
+- 2026-12-22 15:54 UTC, Gemini (review: pass): Independent read-only review passed: deterministic strategy selection, budget caps, safe low-confidence fallback, batch-only gating; 28/28 tests and typecheck passed [reviewer: subagent-6cfedd1d]

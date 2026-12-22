@@ -18,7 +18,7 @@ import { newSessionId } from './store/ledger.js';
 import type { SymbolStore } from './store/symbols.js';
 import type { RecordToolEventInput, TelemetryStore } from './store/telemetry.js';
 import { editSymbol, editSymbols } from './tools/edit-symbol.js';
-import { batchQuerySchema, runBatchQuery } from './tools/batch-query.js';
+import { adaptiveNavigationSchema, batchQuerySchema, runAdaptiveNavigation, runBatchQuery } from './tools/batch-query.js';
 import { SessionBudgetTracker } from './tools/response-budget.js';
 import { findReferences } from './tools/find-references.js';
 import { formatEdit, formatEdits } from './render/formatters.js';
@@ -477,6 +477,15 @@ function registerSession({
   );
 
   const batchBudget = new SessionBudgetTracker();
+  const batchDeps = (ws: ReturnType<typeof getWorkspace>) => ({
+    budget: batchBudget,
+    rootDir: ws.rootDir,
+    sessionId,
+    symbolStore: ws.symbolStore,
+    artifactStore: ws.artifactStore,
+    telemetryStore: ws.telemetryStore,
+    refreshFile: (target: string) => ws.index.refreshFile(target),
+  });
   if (profile === 'batch') server.registerTool(
     'batch_query',
     {
@@ -487,15 +496,22 @@ function registerSession({
     ({ steps, root }) => track(async () => {
       const ws = getWorkspace(root);
       await ws.index.ensureIndexed();
-      const text = await runBatchQuery({
-        budget: batchBudget,
-        rootDir: ws.rootDir,
-        sessionId,
-        symbolStore: ws.symbolStore,
-        artifactStore: ws.artifactStore,
-        telemetryStore: ws.telemetryStore,
-        refreshFile: (target) => ws.index.refreshFile(target),
-      }, { steps, root });
+      const text = await runBatchQuery(batchDeps(ws), { steps, root });
+      return { content: [{ type: 'text', text }] };
+    }),
+  );
+
+  if (profile === 'batch') server.registerTool(
+    'adaptive_navigation',
+    {
+      description: 'Select and execute read-only navigation steps from intent, retrieval confidence and remaining token budget.',
+      annotations: readOnlyAnnotations,
+      inputSchema: mcpInput(adaptiveNavigationSchema.shape),
+    },
+    (input) => track(async () => {
+      const ws = getWorkspace(input.root);
+      await ws.index.ensureIndexed();
+      const text = await runAdaptiveNavigation(batchDeps(ws), input);
       return { content: [{ type: 'text', text }] };
     }),
   );

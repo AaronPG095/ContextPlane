@@ -6,8 +6,10 @@ import { findReferences } from './find-references.js';
 import { measuredFetchChunk } from './measured-artifacts.js';
 import { readSymbolsWithRefresh } from './read-symbol.js';
 import { repoMap } from './repo-map.js';
-import type { SessionBudgetTracker } from './response-budget.js';
+import { SessionBudgetTracker } from './response-budget.js';
 import { symbolOutline } from './symbol-outline.js';
+import { countExactTokens } from '../budget/token-counter.js';
+import { navigationIntents, selectNavigationStrategy, type NavigationInput, type NavigationPlan } from '../navigation/adaptive-strategy.js';
 
 export const batchStepSchema = z.discriminatedUnion('tool', [
   z.object({
@@ -73,6 +75,16 @@ export const batchQuerySchema = z.object({
 export type BatchStep = z.infer<typeof batchStepSchema>;
 export type BatchQueryInput = z.infer<typeof batchQuerySchema>;
 
+export const adaptiveNavigationSchema = z.object({
+  intent: z.enum(navigationIntents),
+  confidence: z.number().min(0).max(1),
+  remaining_tokens: z.number().int().nonnegative(),
+  file: z.string().optional(),
+  symbol: z.string().optional(),
+  query: z.string().optional(),
+  root: z.string().optional(),
+});
+
 export interface BatchQueryDeps {
   rootDir: string;
   sessionId: string;
@@ -86,14 +98,24 @@ export interface BatchQueryDeps {
 export async function runBatchQuery(
   deps: BatchQueryDeps,
   input: BatchQueryInput,
+  navigation?: NavigationPlan,
 ): Promise<string> {
-  const sections: string[] = [];
+  const sections: string[] = navigation
+    ? [`Strategy: ${navigation.strategy}\nFallback: ${navigation.fallbackCondition}`]
+    : [];
+
+  const append = (section: string, index: number) => {
+    const cap = navigation?.steps[index].maxTokens;
+    sections.push(cap === undefined ? section : new SessionBudgetTracker(cap, cap)
+      .deliver(section, '\n[Step truncated; refine before proceeding.]'));
+  };
 
   for (const [index, step] of input.steps.entries()) {
     if (!deps.budget.available) return '';
     const label = step.id?.trim() || `step_${index + 1}`;
     try {
       let output: string;
+      let incomplete = false;
       switch (step.tool) {
         case 'repo_map': {
           const res = repoMap(deps.symbolStore, {
@@ -108,6 +130,7 @@ export async function runBatchQuery(
             symbolOutline(deps.symbolStore, step.args),
           );
           output = res.content;
+          incomplete = res.symbol_count === 0;
           break;
         }
         case 'read_symbol': {
@@ -121,6 +144,7 @@ export async function runBatchQuery(
             cursor: step.args.cursor,
           }, deps.refreshFile);
           output = res.text;
+          incomplete = res.continuation !== undefined;
           break;
         }
         case 'find_references': {
@@ -141,10 +165,13 @@ export async function runBatchQuery(
           break;
         }
       }
-      sections.push(`## [${label}] ${step.tool} (ok)\n${output}`);
+      const section = `## [${label}] ${step.tool} (ok)\n${output}`;
+      append(section, index);
+      if (navigation && (incomplete || countExactTokens(section) > navigation.steps[index].maxTokens)) break;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      sections.push(`## [${label}] ${step.tool} (error)\nError: ${message}`);
+      append(`## [${label}] ${step.tool} (error)\nError: ${message}`, index);
+      if (navigation) break;
     }
   }
 
@@ -155,4 +182,13 @@ export async function runBatchQuery(
   const errorSummary = errorSteps.length > 0 ? `\nErrors in batch: ${errorSteps.join('; ')}` : '';
   const notice = `\n\n[Truncated batch_query output at response budget; narrow step limits or split into smaller batches.${errorSummary}]`;
   return deps.budget.deliver(combined, notice);
+}
+
+export async function runAdaptiveNavigation(deps: BatchQueryDeps, input: NavigationInput): Promise<string> {
+  const limit = Math.min(input.remaining_tokens, deps.budget.available);
+  const plan = selectNavigationStrategy({ ...input, remaining_tokens: limit });
+  if (!plan.steps.length) return '';
+  const budget = new SessionBudgetTracker(limit, limit);
+  const output = await runBatchQuery({ ...deps, budget }, { steps: plan.steps }, plan);
+  return deps.budget.deliver(output, '[Navigation truncated; refine before proceeding.]');
 }
