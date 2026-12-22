@@ -14,7 +14,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Done when:** 10-run replay equivalence, 100-sequence incremental vs clean rebuild parity, MCP/CLI shared fixture parity, and zero retrieval/task eval regressions all pass.
 - **Depends on:** v9.0.1–v9.2.2 (GREEN re-audit passed at `78499bb`)
 - [x] Phase 4 (v9.3) — Deterministic replay fixtures (`test/replay-fixtures.test.ts`): 100% normalized output equivalence across 10 repeated runs. [plan](plans/CGK-Plan-Era10-Phase4-Deterministic-Replay-Fixtures-2026-12.plan.md).
-- [ ] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences. *(no plan yet)*
+- [x] Phase 5 (v9.4) — Incremental graph invalidation (`src/store/symbols.ts`): incremental vs clean rebuild identical across 100 edit/rename/delete sequences. [plan](plans/CGK-Plan-Era10-Phase5-Incremental-Graph-Invalidation-2026-12.plan.md).
 - [ ] Phase 6 (v9.5) — MCP & CLI semantic parity (`src/server.ts`, `src/cli.ts`): 100% parity across shared command fixtures (errors & continuation). *(no plan yet)*
 - [ ] Phase 7 (v9.6) — Retrieval & task eval ratchet (`test/search-eval.test.ts`, `test/task-eval.test.ts`): zero retrieval-quality regressions while retaining M1 thresholds. *(no plan yet)*
 
