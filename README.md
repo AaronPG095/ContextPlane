@@ -20,7 +20,7 @@ The default `full` includes all eight tools. `compact` omits both edit tools and
 `repo_map.focus_files`. It still allows command execution. `minimal` keeps only
 `repo_map`, `symbol_outline` and `read_symbol`, with one required `symbol` per read
 and no dependency expansion. `batch` (or `--tool-profile batch` / `CONTEXTPLANE_TOOL_PROFILE=batch`)
-adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. Read-only sessions always exclude commands and edits.
+adds `batch_query` to chain `repo_map`, `symbol_outline`, `read_symbol`, `find_references`, and `fetch_chunk` in a single read-only call. `adaptive_navigation` selects and executes bounded navigation steps from intent, retrieval confidence, remaining tokens, and optional file/symbol/query hints. Read-only sessions always exclude commands and edits.
 
 Batch responses share 32,000 `o200k_base` tokens per MCP session across workspace roots.
 Each response is capped at 3,000 tokens and 12,000 UTF-16 units, including headings,
