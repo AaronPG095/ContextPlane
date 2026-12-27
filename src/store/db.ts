@@ -294,7 +294,9 @@ export function withTransaction<T>(db: DatabaseSync, mode: 'read' | 'write', run
   }
 }
 
-export function openDatabase(dbPath: string = getDefaultDbPath()): DatabaseSync {
+export const CACHE_APPLICATION_ID = 0x4347504c;
+
+export function openDatabase(dbPath: string = getDefaultDbPath(), rootDir?: string): DatabaseSync {
   const isMemory = dbPath === ':memory:' || dbPath.startsWith('file::memory:');
   if (!isMemory) {
     mkdirSync(dirname(dbPath), { recursive: true });
@@ -312,7 +314,12 @@ export function openDatabase(dbPath: string = getDefaultDbPath()): DatabaseSync 
 
   try {
     db.exec('BEGIN IMMEDIATE');
+    const fresh = !db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get();
     db.exec(SCHEMA_SQL);
+    if (fresh) db.exec(`PRAGMA application_id = ${CACHE_APPLICATION_ID}`);
+    if (rootDir) {
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('root_dir', ?)").run(rootDir);
+    }
     if (!hasColumn('artifacts', 'summary_text')) {
       db.exec("ALTER TABLE artifacts ADD COLUMN summary_text TEXT NOT NULL DEFAULT '';");
     }

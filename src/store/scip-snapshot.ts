@@ -92,6 +92,7 @@ export function writeScipSnapshot(db: DatabaseSync, documents: ScipSnapshot, ast
         fileId, fact.name, fact.id, fact.kind, fact.signature, fact.docstring, Number(fact.exported),
         fact.startLine, fact.endLine, fact.nameOffset, fact.startOffset, fact.endOffset,
       ).lastInsertRowid);
+      // Preserve origin even for compiler-only definitions inside an AST-indexed file.
       mapSymbol.run(fileId, fact.id, symbolId, Number(!match));
       const entries = targets.get(fact.id) ?? new Map<number, string>();
       entries.set(symbolId, fact.name);

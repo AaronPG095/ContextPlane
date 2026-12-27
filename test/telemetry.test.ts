@@ -1,6 +1,6 @@
 import { measuredRunCompact } from '../src/tools/measured-artifacts.js';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -371,6 +371,9 @@ describe('TelemetryStore and stats aggregation', () => {
       '}',
     ].join('\n');
     writeFileSync(join(ws, 'sample.ts'), source, 'utf8');
+    const linked = join(ws, 'linked');
+    mkdirSync(linked);
+    writeFileSync(join(linked, 'sample.ts'), source);
 
     const instance = createGatekeeperServer({ rootDir: ws, dbPath });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -408,6 +411,16 @@ describe('TelemetryStore and stats aggregation', () => {
       expect(summary.returnedChars).toBe(
         outlineText.length + (read.content as Array<{ text: string }>)[0].text.length,
       );
+
+      const outside = makeTempDir('cgk-baseline-outside-');
+      writeFileSync(join(outside, 'sample.ts'), source.repeat(20));
+      rmSync(linked, { recursive: true });
+      symlinkSync(outside, linked, 'junction');
+      const result = await client.callTool({
+        name: 'symbol_outline', arguments: { file: 'linked/sample.ts' },
+      });
+      const fallback = (result.content as Array<{ text: string }>)[0].text;
+      expect(instance.telemetryStore.getSummary(dbPath).baselineChars).toBe(source.length * 2 + fallback.length);
     } finally {
       await client.close();
       await instance.close();
@@ -421,7 +434,7 @@ describe('TelemetryStore and stats aggregation', () => {
     );
     expect(stderr).toBe('');
     const parsed = JSON.parse(stdout) as { calls: number; repos: Array<{ rootDir: string }> };
-    expect(parsed.calls).toBe(2);
+    expect(parsed.calls).toBe(3);
     expect(parsed.repos[0].rootDir).toBe(ws);
   });
 
@@ -499,6 +512,32 @@ describe('TelemetryStore and stats aggregation', () => {
     expect(existsSync(orphanEmptyDb)).toBe(false);
   });
 
+  it('preserves unrelated databases and persistent state during stats and pruning', () => {
+    const cache = makeTempDir('cgk-protected-');
+    const foreign = join(cache, 'foreign.db');
+    const db = new DatabaseSync(foreign);
+    db.exec('CREATE TABLE unrelated (value TEXT)');
+    db.close();
+    const paths = [foreign];
+    for (const [name, sql] of [
+      ['lease', "CREATE TABLE federation_working_sets (key TEXT, entry TEXT); INSERT INTO federation_working_sets VALUES ('key', '{}')"],
+      ['receipt', 'CREATE TABLE evidence_receipts (id TEXT); INSERT INTO evidence_receipts VALUES (1)'],
+      ['index', "INSERT INTO files (rel_path, lang, sha256, mtime_ms, line_count, indexed_at) VALUES ('a.ts', 'ts', 'hash', 0, 1, 0)"],
+    ]) {
+      const path = join(cache, name + '.db');
+      paths.push(path);
+      const owned = openDatabase(path, join(cache, 'missing'));
+      owned.exec(sql);
+      owned.close();
+    }
+    expect(aggregateStats(paths).repos).toHaveLength(3);
+    expect(pruneStaleCacheDbs(cache)).toEqual({ kept: 4, removed: 0 });
+    for (const path of paths) expect(existsSync(path)).toBe(true);
+    const check = new DatabaseSync(foreign, { readOnly: true });
+    expect(check.prepare('SELECT name FROM sqlite_schema').all()).toEqual([{ name: 'unrelated' }]);
+    check.close();
+  });
+
   it('attributes run_compact and fetch_chunk to getWorkspace(cwd) and skips locked DBs during prune', async () => {
     const cacheDir = makeTempDir('cgk-ws-attr-cache-');
     const defaultRepo = makeTempDir('cgk-default-repo-');
@@ -540,6 +579,8 @@ describe('TelemetryStore and stats aggregation', () => {
         try {
           const pruneRes = pruneStaleCacheDbs(cacheDir);
           expect(pruneRes.kept).toBeGreaterThanOrEqual(2);
+          expect(existsSync(lockedOrphanDb)).toBe(true);
+          expect(heldConn.prepare('SELECT count(*) AS count FROM tool_events').get()?.count).toBe(0);
         } finally {
           heldConn.close();
         }

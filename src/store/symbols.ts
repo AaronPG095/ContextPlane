@@ -14,7 +14,7 @@ import { QueryMemoCache } from './query-memo.js';
 import { historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
 
 const STATIC_BINDING_INDEX_VERSION = 4;
-export const AST_INDEX_VERSION = 8;
+export const AST_INDEX_VERSION = 9;
 
 export interface FileRecord {
   id: number;
@@ -597,30 +597,30 @@ export class SymbolStore {
       .all(norm) as unknown as SymbolRecord[];
   }
 
-  findSymbolInFile(relPath: string, symbolQuery: string): SymbolRecord | undefined {
-    const norm = normalizeRelPath(relPath);
-    const byQualified = this.db
-      .prepare(
-        `SELECT s.*
-         FROM symbols s
-         JOIN files f ON f.id = s.file_id
-         WHERE f.rel_path = ? AND s.qualified_name = ?
-         ORDER BY s.start_line ASC
-         LIMIT 1`,
-      )
-      .get(norm, symbolQuery) as SymbolRecord | undefined;
-    if (byQualified) return byQualified;
+  private symbolCandidates(relPath: string, query: string) {
+    const matches = this.db.prepare(`
+      SELECT s.*, CASE
+        WHEN EXISTS (SELECT 1 FROM scip_symbols WHERE symbol_id = s.id AND added = 1) THEN 'scip'
+        WHEN EXISTS (SELECT 1 FROM symbols other WHERE other.file_id = s.file_id AND other.id != s.id
+          AND other.ts_start_offset = s.ts_start_offset AND other.ts_end_offset = s.ts_end_offset) THEN 'shared'
+        ELSE 'ast' END AS span_source
+      FROM symbols s JOIN files f ON f.id = s.file_id
+      WHERE f.rel_path = ? AND (s.qualified_name = ? OR s.name = ?)
+      ORDER BY s.start_line, s.id
+    `).all(normalizeRelPath(relPath), query, query) as unknown as Array<SymbolRecord & {
+      span_source: 'ast' | 'scip' | 'shared';
+    }>;
+    const exact = matches.filter(match => match.qualified_name === query);
+    return exact.length ? exact : matches;
+  }
 
-    return this.db
-      .prepare(
-        `SELECT s.*
-         FROM symbols s
-         JOIN files f ON f.id = s.file_id
-         WHERE f.rel_path = ? AND s.name = ?
-         ORDER BY s.start_line ASC
-         LIMIT 1`,
-      )
-      .get(norm, symbolQuery) as SymbolRecord | undefined;
+  findSymbolInFile(relPath: string, symbolQuery: string, forEdit = false) {
+    const candidates = this.symbolCandidates(relPath, symbolQuery);
+    if (forEdit && candidates.length > 1) {
+      const names = candidates.map(s => `${s.qualified_name} (line ${s.start_line})`);
+      throw new Error(`Ambiguous symbol "${symbolQuery}". Candidates: ${names.join(', ')}`);
+    }
+    return candidates[0];
   }
 
   findReferences(symbolName: string, limit = 100, declarationFile?: string): SymbolRefRecord[] {
@@ -635,15 +635,8 @@ export class SymbolStore {
 
   private queryImpact(declarationFile: string, symbol: string, rootDir?: string): SymbolImpact | undefined {
     return this.readSnapshot(() => {
-      const candidates = this.db.prepare(`
-        SELECT s.id, s.qualified_name FROM symbols s JOIN files f ON f.id = s.file_id
-        WHERE f.rel_path = ? AND (s.qualified_name = ? OR s.name = ?)
-        ORDER BY (s.qualified_name = ?) DESC LIMIT 2
-      `).all(normalizeRelPath(declarationFile), symbol, symbol, symbol) as Array<{
-        id: number; qualified_name: string;
-      }>;
-      const [target, other] = candidates;
-      if (!target || (other && (target.qualified_name !== symbol || other.qualified_name === symbol))) return;
+      const [target, other] = this.symbolCandidates(declarationFile, symbol);
+      if (!target || other) return;
       if (rootDir) {
         const impact = federatedImpact(this.db, rootDir, target.id, isTestFile);
         if (impact) return impact;

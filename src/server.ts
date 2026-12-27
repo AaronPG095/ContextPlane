@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { checkedSourcePath } from './ast/indexer.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
@@ -100,8 +100,7 @@ function fileBaseline(root: string, file: string, fallback: string) {
 
 function safeFileText(rootDir: string, relFile: string, fallback: string): string {
   try {
-    const file = resolve(rootDir, relFile);
-    return statSync(file).isFile() ? readFileSync(file, 'utf8') : fallback;
+    return readFileSync(checkedSourcePath(rootDir, relFile), 'utf8');
   } catch {
     return fallback;
   }

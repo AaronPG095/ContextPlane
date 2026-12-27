@@ -139,7 +139,7 @@ async function runImpactCli(args: string[], rootDir: string, dbPath?: string): P
   const [{ indexWorkspace }, { getDefaultDbPath, openDatabase }, { SymbolStore }] = await Promise.all([
     import('./ast/indexer.js'), import('./store/db.js'), import('./store/symbols.js'),
   ]);
-  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
   try {
     const store = new SymbolStore(db);
     await indexWorkspace(store, rootDir);
@@ -159,7 +159,7 @@ async function runEvidenceCli(args: string[], rootDir: string, dbPath?: string):
   const [{ indexWorkspace }, { getDefaultDbPath, openDatabase }, { SymbolStore }, { assembleEvidenceSet }] = await Promise.all([
     import('./ast/indexer.js'), import('./store/db.js'), import('./store/symbols.js'), import('./tools/evidence-set.js'),
   ]);
-  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
   try {
     const store = new SymbolStore(db);
     await indexWorkspace(store, rootDir);
@@ -196,7 +196,7 @@ async function runEditSymbolsCli(args: string[], rootDir: string, dbPath?: strin
       import('./ast/indexer.js'), import('./store/db.js'), import('./store/symbols.js'),
       import('./tools/edit-symbol.js'), import('./tools/verify-command.js'),
     ]);
-  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
   try {
     const store = new SymbolStore(db);
     await indexWorkspace(store, rootDir);
@@ -229,7 +229,7 @@ async function runIndexCli(args: string[], rootDir: string, dbPath?: string): Pr
   ]);
   const scip = scipPath === undefined ? undefined
     : (await import('./ast/scip-import.js')).readScipIndex(rootDir, resolve(scipPath));
-  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+  const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
   try {
     const store = new SymbolStore(db);
     const stats = await indexWorkspace(store, rootDir, undefined, scip);
@@ -501,7 +501,7 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(federationLookup(input)));
     } else {
       const { getDefaultDbPath, openDatabase } = await import('./store/db.js');
-      const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+      const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
       try {
         console.log(JSON.stringify(runWorkingSet(db, input)));
       } finally {
@@ -519,7 +519,7 @@ async function main(): Promise<void> {
     const [{ getDefaultDbPath, openDatabase }, { buildSessionState }] = await Promise.all([
       import('./store/db.js'), import('./tools/session-state.js'),
     ]);
-    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
     try {
       const state = buildSessionState(db);
       console.log(json ? JSON.stringify(state, null, 2) : `${state.markdown}\n\nstate-hash: ${state.hash}`);
@@ -533,7 +533,7 @@ async function main(): Promise<void> {
     const [{ getDefaultDbPath, openDatabase }, { auditContextRot }] = await Promise.all([
       import('./store/db.js'), import('./tools/context-rot.js'),
     ]);
-    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir));
+    const db = openDatabase(dbPath ?? getDefaultDbPath(rootDir), rootDir);
     try {
       const rows = db.prepare(
         'SELECT tool, target, returned_chars AS returnedChars, baseline_chars AS baselineChars FROM tool_events ORDER BY id ASC',

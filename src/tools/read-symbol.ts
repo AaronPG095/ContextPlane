@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { checkedSourcePath } from '../ast/indexer.js';
 import { sha256, symbolSpan } from '../ast/symbol-span.js';
 import {
   AST_INDEX_VERSION,
@@ -124,9 +124,10 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
     throw new Error(`Symbol "${input.symbols[0]}" not found in "${file}"`);
   }
 
-  const fullPath = resolve(input.rootDir, file);
+  let fullPath: string;
   let raw: Buffer;
   try {
+    fullPath = checkedSourcePath(input.rootDir, file);
     raw = readFileSync(fullPath);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -24,6 +24,48 @@ describe('editSymbol', () => {
   afterEach(() => {
     db.close();
     rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it('rejects both edit paths for ambiguous methods even with the first method hash', async () => {
+    const source = 'class A { run() {} } class B { run() {} }';
+    writeFileSync(join(rootDir, file), source);
+    await indexWorkspace(store, rootDir);
+    const expectedHash = readSymbol(store, { rootDir, file, symbol: 'A.run' }).hash;
+    const change = { rootDir, file, symbol: 'run', expectedHash, replacement: '' };
+    await expect(editSymbol(store, change)).rejects.toThrow(/Ambiguous.*A.run.*B.run/);
+    await expect(editSymbols(store, [change])).rejects.toThrow(/Ambiguous.*A.run.*B.run/);
+    expect(readFileSync(join(rootDir, file), 'utf8')).toBe(source);
+  });
+
+  it('indexes only Go identifiers and rejects edits to shared declarations', async () => {
+    const file = 'vars.go';
+    const source = 'package vars\nvar First, Second = 1, 2\n';
+    writeFileSync(join(rootDir, file), source);
+    await indexWorkspace(store, rootDir);
+    expect(store.getFileSymbols(file).map(s => s.name).sort()).toEqual(['First', 'Second']);
+    for (const symbol of ['First', 'Second']) {
+      const input = { rootDir, file, symbol };
+      const expectedHash = readSymbol(store, input).hash;
+      await expect(editSymbol(store, { ...input, expectedHash, replacement: '' })).rejects.toThrow(/editable AST span/);
+    }
+    expect(readFileSync(join(rootDir, file), 'utf8')).toBe(source);
+  });
+
+  it('rejects reads through a linked ancestor even when the indexed bytes match', async () => {
+    const dir = join(rootDir, 'src');
+    const outside = mkdtempSync(join(tmpdir(), 'cgk-outside-'));
+    try {
+      mkdirSync(dir);
+      const source = 'function target() {}';
+      writeFileSync(join(dir, file), source);
+      await indexWorkspace(store, rootDir);
+      writeFileSync(join(outside, file), source);
+      rmSync(dir, { recursive: true });
+      symlinkSync(outside, dir, 'junction');
+      expect(() => readSymbol(store, { rootDir, file: 'src/source.ts', symbol: 'target' })).toThrow(/symlinks/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('replaces only the AST span and immediately refreshes only the edited file', async () => {

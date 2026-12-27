@@ -34,6 +34,11 @@ function goImportPath(rootDir: string, relPath: string, modules: Map<string, str
   }
 }
 
+function declaredNames(node: SyntaxNode) {
+  return node.childrenForFieldName('name').filter(name =>
+    ['identifier', 'field_identifier', 'type_identifier'].includes(name.type));
+}
+
 function walkGo(
   node: SyntaxNode,
   lines: string[],
@@ -46,14 +51,14 @@ function walkGo(
   const params = node.childForFieldName('receiver');
   const receiver = params?.firstNamedChild?.childForFieldName('type')?.text;
   const owner = receiver?.replace(/^\*/, '').split('[')[0] ?? scope;
-  const nameNode = node.childForFieldName('name');
+  const names = declaredNames(node);
+  const nameNode = names[0];
 
   if (kind && nameNode && !insideFunction) {
     const name = nameNode.text;
     const qualifiedName = owner ? owner + '.' + name : name;
     const declaration = /_spec$|^type_alias$/.test(node.type) &&
       node.parent?.startPosition.row === node.startPosition.row ? node.parent : node;
-    const names = node.childrenForFieldName('name');
     for (const declaredName of names) {
       symbols.push({
         name: declaredName.text,
@@ -110,7 +115,7 @@ const binding = staticResolver('go', (root, lines, refs, symbols) => {
     }
 
     if (DECLARATIONS.has(node.type)) {
-      for (const name of node.childrenForFieldName('name')) {
+      for (const name of declaredNames(node)) {
         if (owner === file) collector.declare(name, [name.text], TYPES.has(node.type));
         else bind(owner, name.text, null, TYPES.has(node.type) ? name.endIndex : node.endIndex);
       }
