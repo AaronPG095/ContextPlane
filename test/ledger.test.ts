@@ -4,13 +4,29 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { expect, it, vi } from 'vitest';
 import { ArtifactStore } from '../src/store/artifacts.js';
 import { openDatabase } from '../src/store/db.js';
 import { readSessionLedger } from '../src/store/ledger.js';
 import { TelemetryStore } from '../src/store/telemetry.js';
 
 const cli = resolve('dist/src/cli.js');
+
+it('sets busy_timeout before WAL and closes the handle if WAL fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cgk-wal-'));
+  const exec = vi.spyOn(DatabaseSync.prototype, 'exec').mockImplementation(function (this: DatabaseSync, sql) {
+    if (sql.includes('journal_mode')) throw new Error('WAL failed');
+  });
+  try {
+    expect(() => openDatabase(join(dir, 'index.db'))).toThrow('WAL failed');
+    expect(exec.mock.calls).toEqual([['PRAGMA busy_timeout = 5000;'], ['PRAGMA journal_mode = WAL;']]);
+    expect(() => exec.mock.contexts[0].prepare('SELECT 1')).toThrow();
+  } finally {
+    exec.mockRestore();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 it('aggregates an isolated session across caches and includes only retained, referenced artifacts', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cgk-ledger-'));

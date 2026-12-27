@@ -303,16 +303,16 @@ export function openDatabase(dbPath: string = getDefaultDbPath(), rootDir?: stri
   }
 
   const db = new DatabaseSync(dbPath);
-  if (!isMemory) {
-    db.exec('PRAGMA journal_mode = WAL;');
-    db.exec('PRAGMA synchronous = NORMAL;');
-  }
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA busy_timeout = 5000;');
-  const hasColumn = (table: string, column: string) =>
-    db.prepare(`PRAGMA table_info(${table})`).all().some((row) => row.name === column);
-
   try {
+    db.exec('PRAGMA busy_timeout = 5000;');
+    if (!isMemory) {
+      db.exec('PRAGMA journal_mode = WAL;');
+      db.exec('PRAGMA synchronous = NORMAL;');
+    }
+    db.exec('PRAGMA foreign_keys = ON;');
+    const hasColumn = (table: string, column: string) =>
+      db.prepare(`PRAGMA table_info(${table})`).all().some((row) => row.name === column);
+
     db.exec('BEGIN IMMEDIATE');
     const fresh = !db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get();
     db.exec(SCHEMA_SQL);

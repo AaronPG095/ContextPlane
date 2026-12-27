@@ -47,6 +47,7 @@ export async function runCommand(
   const spawnOptions: SpawnOptionsWithStdioTuple<'ignore', 'pipe', 'pipe'> = {
     cwd,
     windowsHide: true,
+    detached: !isWindows,
     stdio: ['ignore', 'pipe', 'pipe'],
   };
 
@@ -59,12 +60,22 @@ export async function runCommand(
     let timedOut = false;
     let settled = false;
     let closed = false;
+    let teardown: NodeJS.Timeout | undefined;
 
     const timer =
       timeoutMs > 0
         ? setTimeout(() => {
             timedOut = true;
             killTree(child);
+            if (!isWindows) {
+              // Escaped descendants may retain pipes after the group exits.
+              teardown = setTimeout(() => {
+                child.stdout.destroy();
+                child.stderr.destroy();
+                child.unref();
+                finish(null);
+              }, 250);
+            }
           }, timeoutMs)
         : undefined;
 
@@ -72,6 +83,7 @@ export async function runCommand(
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      if (teardown) clearTimeout(teardown);
       child.stdout.destroy();
       child.stderr.destroy();
       if (!closed) killTree(child);
@@ -81,7 +93,8 @@ export async function runCommand(
       } catch (cleanupError) {
         failure = new AggregateError([error, cleanupError], String(error));
       }
-      if (closed) reject(failure);
+      if (!isWindows) child.unref();
+      if (closed || !isWindows) reject(failure);
       else child.once('close', () => reject(failure));
     };
 
@@ -107,8 +120,9 @@ export async function runCommand(
       fail(err);
     });
 
-    child.on('close', (code) => {
+    function finish(code: number | null) {
       closed = true;
+      if (teardown) clearTimeout(teardown);
       if (settled) return;
       if (timer) clearTimeout(timer);
       try {
@@ -126,13 +140,15 @@ export async function runCommand(
         lines: capture.lines,
         ...(capture.spilled ? { capture } : {}),
       });
-    });
+    }
+    child.on('close', finish);
   });
 }
 
 function killTree(child: ChildProcess): void {
-  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  if (!child.pid) return;
   if (process.platform === 'win32') {
+    if (child.exitCode !== null || child.signalCode !== null) return;
     const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
       windowsHide: true,
       stdio: 'ignore',
@@ -143,5 +159,9 @@ function killTree(child: ChildProcess): void {
     });
     return;
   }
-  child.kill('SIGKILL');
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') child.kill('SIGKILL');
+  }
 }

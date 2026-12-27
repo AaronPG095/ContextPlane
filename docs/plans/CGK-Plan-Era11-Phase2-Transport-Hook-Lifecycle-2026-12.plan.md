@@ -1,7 +1,7 @@
 ---
 title: Plan - Fix: Era11 Phase2 Transport Hook Lifecycle
 ticket: local://CGK:CGK-Plan-Era11-Phase2-Transport-Hook-Lifecycle-2026-12
-status: planned
+status: in-progress
 priority: high
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era11-Phase2-Transport-Hook-Lifecycle-2026-12
 agent: Codex
+branch: fix/v10.2-transport-hook-lifecycle
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-27
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-0a71c839
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: 839f10156da5980c269dfe5e279a7f52e3dc80bff56aea9c3e6ed3c27d75fbc7
 ---
 # Era11 Phase2 Transport Hook Lifecycle
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: Non-loopback HTTP listeners reject startup without a configured auth secret and enforce explicit host policy with read-only defaults for remote sessions; POSIX `killTree` kills a dedicated process group; `src/hook.ts` rewrites without emitting `permissionDecision: 'allow'`; invalid `--tool-profile`/env profiles throw/exit non-zero instead of defaulting to `full`; `openDatabase` sets `busy_timeout` immediately after open inside cleanup; `hono >= 4.13.26` (`npm audit --omit=dev` clean). Version bumped to `10.2.0`, Phase 2 checked off in `docs/ROADMAP.md`, typecheck + targeted tests pass.
+- [x] AC1: Non-loopback HTTP listeners reject startup without a configured auth secret and enforce explicit host policy with read-only defaults for remote sessions; POSIX `killTree` kills a dedicated process group; `src/hook.ts` rewrites without emitting `permissionDecision: 'allow'`; invalid `--tool-profile`/env profiles throw/exit non-zero instead of defaulting to `full`; `openDatabase` sets `busy_timeout` immediately after open inside cleanup; `hono >= 4.13.26` (`npm audit --omit=dev` clean). Version bumped to `10.2.0`, Phase 2 checked off in `docs/ROADMAP.md`, typecheck + targeted tests pass. verified: Typecheck, build, strict roadmap lint passed. Targeted Vitest 117 passed, POSIX-only test skipped on Windows. Hono 4.13.28 lockfile, audit clean per host.
 
 ## Steps
 
-- [ ] Fix P0-03, P1-16, P1-17, P1-18, P1-19, and hono bump with regression tests, bump version to 10.2.0, update roadmap, and verify (AC1)
+- [x] Fix P0-03, P1-16, P1-17, P1-18, P1-19, and hono bump with regression tests, bump version to 10.2.0, update roadmap, and verify (AC1) verified: AC1 verification recorded above
 
 ## Risks
 
@@ -49,3 +58,4 @@ Aaron approved: "seed and /adw-loop with codex".
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-27 10:21 UTC, Gemini (review: pass): Independent read-only review passed: P0-03 remote HTTP auth/host/readOnly defaults, P1-16 POSIX process-group killTree, P1-17 hook permissionDecision removed, P1-18 strict tool profile validation, P1-19 SQLite busy_timeout before WAL + cleanup, hono 4.13.28 (0 audit vulns); tests & typecheck passed [reviewer: subagent-0a71c839]

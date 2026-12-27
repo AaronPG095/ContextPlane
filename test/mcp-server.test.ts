@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +17,25 @@ import { createGatekeeperServer } from '../src/server.js';
 
 const CLI_PATH = resolve(process.cwd(), 'dist', 'src', 'cli.js');
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
+it.each([
+  ['serve', '--tool-profile', 'typo'],
+  ['serve', '--tool-profile'],
+  ['serve', '--http', '--tool-profile', 'typo'],
+  [],
+])('rejects invalid CLI or environment profiles before serving (%s)', (...args: string[]) => {
+  const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
+    env: { ...process.env, CONTEXTPLANE_TOOL_PROFILE: args.length > 1 ? 'full' : 'typo' },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/tool-profile|compact/);
+});
+
+it('rejects invalid programmatic profiles before opening a workspace', () => {
+  expect(() => createGatekeeperServer({ toolProfile: 'typo' as 'full' })).toThrow(/compact/);
+});
 
 describe('MCP stdio server & CLI proxy E2E', () => {
   const tempDirs: string[] = [];

@@ -43,7 +43,7 @@ function printHelp(): void {
 
 Usage:
   contextplane [--root <dir>] [--db <path>] [--watch] [--tool-profile <full|compact|minimal|batch>]  Start MCP stdio server
-  contextplane serve --http [--port <p>] [--host <h>] [--token <t>]  Serve /mcp on 127.0.0.1:3000
+  contextplane serve --http [--port <p>] [--host <h>] [--allowed-host <h>] [--token <t>] [--allow-write]  Serve /mcp on 127.0.0.1:3000
   contextplane daemon [--root <dir>] [--db <path>] [--watch]  Start the shared query daemon
   contextplane --daemon [--root <dir>] [--db <path>]  Relay MCP stdio to the daemon
   contextplane proxy [--shrink-schemas] -- <cmd> [args...]  Wrap an upstream MCP stdio server
@@ -469,6 +469,13 @@ async function runCliProxy(
   }
 }
 
+function parseToolProfile(value?: string) {
+  if (value === undefined || value === 'full' || value === 'compact' || value === 'minimal' || value === 'batch') {
+    return value;
+  }
+  throw new Error('Expected --tool-profile or CONTEXTPLANE_TOOL_PROFILE to be full, compact, minimal, or batch');
+}
+
 async function main(): Promise<void> {
   const { rootDir, dbPath, watch, daemon, rest } = parseGlobalFlags(process.argv.slice(2));
   const sub = rest[0];
@@ -597,7 +604,14 @@ async function main(): Promise<void> {
     const { parseArgs } = await import('node:util');
     const { values } = parseArgs({
       args: rest.slice(2),
-      options: { host: { type: 'string' }, port: { type: 'string' }, token: { type: 'string' } },
+      options: {
+        host: { type: 'string' },
+        port: { type: 'string' },
+        token: { type: 'string' },
+        'allowed-host': { type: 'string', multiple: true },
+        'allow-write': { type: 'boolean' },
+        'tool-profile': { type: 'string' },
+      },
     });
     if (values.port !== undefined && (!/^\d+$/.test(values.port) || Number(values.port) > 65535)) {
       throw new Error('Expected --port between 0 and 65535');
@@ -605,7 +619,11 @@ async function main(): Promise<void> {
     if (values.host !== undefined && !values.host.trim()) throw new Error('Empty --host');
     const { startHttpServer } = await import('./http/server.js');
     const instance = await startHttpServer({
-      rootDir, dbPath, watch, ...values, port: values.port === undefined ? undefined : Number(values.port),
+      rootDir, dbPath, watch, host: values.host, token: values.token,
+      allowedHosts: values['allowed-host'],
+      readOnly: values['allow-write'] ? false : undefined,
+      toolProfile: parseToolProfile(values['tool-profile']),
+      port: values.port === undefined ? undefined : Number(values.port),
     });
     const shutdown = () => {
       void instance.close().catch((error: unknown) => {
@@ -640,6 +658,12 @@ async function main(): Promise<void> {
     return;
   }
 
+  const { parseArgs } = await import('node:util');
+  const { values } = parseArgs({
+    args: sub === 'serve' ? rest.slice(1) : rest,
+    options: { 'tool-profile': { type: 'string' } },
+  });
+  const toolProfile = parseToolProfile(values['tool-profile'] ?? process.env.CONTEXTPLANE_TOOL_PROFILE);
   if (daemon) {
     const { connectDaemon } = await import('./daemon/ipc.js');
     const socket = await connectDaemon({ rootDir, dbPath });
@@ -656,11 +680,6 @@ async function main(): Promise<void> {
     return;
   }
 
-  const profileArgIdx = rest.indexOf('--tool-profile');
-  const rawProfile = profileArgIdx >= 0 ? rest[profileArgIdx + 1] : process.env.CONTEXTPLANE_TOOL_PROFILE;
-  const toolProfile = rawProfile === 'full' || rawProfile === 'compact' || rawProfile === 'minimal' || rawProfile === 'batch'
-    ? rawProfile
-    : undefined;
   const { createGatekeeperServer } = await import('./server.js');
   let adaptiveBenchmarkMetrics: AdaptiveWorkspaceBenchmarkMetrics | undefined;
   try {
