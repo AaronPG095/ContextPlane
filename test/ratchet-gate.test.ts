@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 
 function runGate(...args: string[]) {
   const result = spawnSync(process.execPath, ['--no-warnings', 'benchmarks/ratchet-gate.mjs', ...args], {
+    env: { ...process.env, CONTEXTPLANE_RETRIEVAL_POLICY: 'lexical_tight', CONTEXTPLANE_SEMANTIC: '1' },
     encoding: 'utf8',
     timeout: 90_000,
   });

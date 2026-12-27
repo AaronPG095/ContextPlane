@@ -1,7 +1,7 @@
 ---
 title: Plan - Fix: Era11 Phase5 Trustworthy Evals Runtime Floor
 ticket: local://CGK:CGK-Plan-Era11-Phase5-Trustworthy-Evals-Runtime-Floor-2026-12
-status: planned
+status: in-progress
 priority: high
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era11-Phase5-Trustworthy-Evals-Runtime-Floor-2026-12
 agent: Codex
+branch: fix/v10.5-trustworthy-evals-runtime-floor
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-27
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-b3eabc94
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: 556678427c8c325c8af3e04bea8b4bff1abfb4a69b885ee15401e2dd7ffacd0b
 ---
 # Era11 Phase5 Trustworthy Evals Runtime Floor
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: `benchmarks/search-eval.mjs` and `benchmarks/policy-replay.mjs` pass the real hybrid mode into `SymbolStore` and prove hybrid execution via a semantic-only fixture (`P1-21`); `benchmarks/navigation-profile.mjs` passes valid TTL/dbPath/watch arguments, validates flags, checks digests, and reports `watcherActive: true` in watch mode (`P1-22`); `package.json` `engines.node` is `>=22.13.0` and `.github/workflows/ci.yml` matches (`P1-23`). Version bumped to `10.5.0`, Phase 5 checked off in `docs/ROADMAP.md`, typecheck + targeted tests + `navigation-profile.mjs` pass.
+- [x] AC1: `benchmarks/search-eval.mjs` and `benchmarks/policy-replay.mjs` pass the real hybrid mode into `SymbolStore` and prove hybrid execution via a semantic-only fixture (`P1-21`); `benchmarks/navigation-profile.mjs` passes valid TTL/dbPath/watch arguments, validates flags, checks digests, and reports `watcherActive: true` in watch mode (`P1-22`); `package.json` `engines.node` is `>=22.13.0` and `.github/workflows/ci.yml` matches (`P1-23`). Version bumped to `10.5.0`, Phase 5 checked off in `docs/ROADMAP.md`, typecheck + targeted tests + `navigation-profile.mjs` pass. verified: Typecheck passed, 7 targeted tests passed including hybrid probes and ratchet, navigation digests matched with watcherActive true, Node floor 22.13.0 and version 10.5.0 verified
 
 ## Steps
 
-- [ ] Fix P1-21, P1-22, and P1-23 with regression tests, bump version to 10.5.0, update roadmap, and verify (AC1)
+- [x] Fix P1-21, P1-22, and P1-23 with regression tests, bump version to 10.5.0, update roadmap, and verify (AC1) verified: P1-21 through P1-23 implemented, roadmap updated, typecheck, targeted Vitest and navigation profile passed
 
 ## Risks
 
@@ -49,3 +58,4 @@ Aaron approved: "seed and /adw-loop with codex".
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-27 10:52 UTC, Gemini (review: pass): Independent read-only review passed (roadmap em-dash nit fixed): P1-21 explicit hybrid mode & semantic-probe.mjs, P1-22 navigation-profile positional contract & watcherActive:true, P1-23 engines.node >=22.13.0 & ci.yml; tests & typecheck passed [reviewer: subagent-b3eabc94]

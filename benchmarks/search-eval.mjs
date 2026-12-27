@@ -1,3 +1,4 @@
+import { assertSemanticMode } from './semantic-probe.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -7,11 +8,11 @@ import { indexWorkspace } from '../dist/src/ast/indexer.js';
 
 const fixtures = JSON.parse(readFileSync(resolve('benchmarks/search-eval-v1.json'), 'utf8'));
 
-function evaluateSplit(store, tasks) {
+function evaluateSplit(store, tasks, policy) {
   let passed = 0;
   const details = [];
   for (const task of tasks) {
-    const hits = store.searchSymbols(task.query, 10);
+    const hits = store.searchSymbols(task.query, 10, undefined, policy);
     if (task.negative) {
       const ok = hits.length === 0;
       if (ok) passed++;
@@ -28,28 +29,19 @@ function evaluateSplit(store, tasks) {
   return { total: tasks.length, passed, details };
 }
 
-async function runMode(mode, envOverrides) {
-  const prev = {};
-  for (const [k, v] of Object.entries(envOverrides)) {
-    prev[k] = process.env[k];
-    if (v === undefined) delete process.env[k];
-    else process.env[k] = v;
-  }
+async function runMode(mode, policy) {
   const tempDir = mkdtempSync(join(tmpdir(), `cgk-search-${mode}-`));
   const dbPath = join(tempDir, 'eval.db');
   const db = openDatabase(dbPath);
-  const store = new SymbolStore(db);
+  const store = new SymbolStore(db, policy.semantic);
   try {
     await indexWorkspace(store, process.cwd());
-    const tuning = evaluateSplit(store, fixtures.tuning);
-    const heldOut = evaluateSplit(store, fixtures.heldOut);
+    const tuning = evaluateSplit(store, fixtures.tuning, policy);
+    const heldOut = evaluateSplit(store, fixtures.heldOut, policy);
+    assertSemanticMode(store, policy);
     return { mode, tuning, heldOut };
   } finally {
     db.close();
-    for (const [k, v] of Object.entries(prev)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
     try {
       rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     } catch {
@@ -59,9 +51,9 @@ async function runMode(mode, envOverrides) {
 }
 
 async function main() {
-  const lexical = await runMode('lexical', { CONTEXTPLANE_SEMANTIC: undefined, CONTEXTPLANE_GRAPH_SEARCH: undefined });
-  const hybrid = await runMode('hybrid', { CONTEXTPLANE_SEMANTIC: '1', CONTEXTPLANE_GRAPH_SEARCH: undefined });
-  const graph = await runMode('graph_assisted', { CONTEXTPLANE_SEMANTIC: undefined, CONTEXTPLANE_GRAPH_SEARCH: '1' });
+  const lexical = await runMode('lexical', { semantic: false, graphAssist: false });
+  const hybrid = await runMode('hybrid', { semantic: true, graphAssist: false });
+  const graph = await runMode('graph_assisted', { semantic: false, graphAssist: true });
   console.log(JSON.stringify({ version: fixtures.version, results: [lexical, hybrid, graph] }, null, 2));
 }
 

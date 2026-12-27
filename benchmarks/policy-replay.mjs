@@ -1,3 +1,4 @@
+import { assertSemanticMode } from './semantic-probe.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,22 +10,15 @@ import { RETRIEVAL_POLICIES } from '../dist/src/tools/retrieval-policy.js';
 const fixtures = JSON.parse(readFileSync(resolve('benchmarks/search-eval-v1.json'), 'utf8'));
 
 async function replayPolicy(policy) {
-  const prevSem = process.env.CONTEXTPLANE_SEMANTIC;
-  const prevGraph = process.env.CONTEXTPLANE_GRAPH_SEARCH;
-  if (policy.semantic) process.env.CONTEXTPLANE_SEMANTIC = '1';
-  else delete process.env.CONTEXTPLANE_SEMANTIC;
-  if (policy.graphAssist) process.env.CONTEXTPLANE_GRAPH_SEARCH = '1';
-  else delete process.env.CONTEXTPLANE_GRAPH_SEARCH;
-
   const tempDir = mkdtempSync(join(tmpdir(), `cgk-policy-${policy.name}-`));
   const db = openDatabase(join(tempDir, 'eval.db'));
-  const store = new SymbolStore(db);
+  const store = new SymbolStore(db, policy.semantic);
   try {
     await indexWorkspace(store, process.cwd());
     let passed = 0;
     let totalChars = 0;
     for (const task of fixtures.heldOut) {
-      const hits = store.searchSymbols(task.query, policy.limit);
+      const hits = store.searchSymbols(task.query, policy.limit, undefined, policy);
       totalChars += JSON.stringify(hits).length;
       if (task.negative) {
         if (hits.length === 0) passed++;
@@ -33,6 +27,7 @@ async function replayPolicy(policy) {
         if (task.expectedDeclarations.every((d) => names.has(d))) passed++;
       }
     }
+    assertSemanticMode(store, policy);
     return {
       policy: policy.name,
       heldOutPassed: passed,
@@ -41,10 +36,6 @@ async function replayPolicy(policy) {
     };
   } finally {
     db.close();
-    if (prevSem === undefined) delete process.env.CONTEXTPLANE_SEMANTIC;
-    else process.env.CONTEXTPLANE_SEMANTIC = prevSem;
-    if (prevGraph === undefined) delete process.env.CONTEXTPLANE_GRAPH_SEARCH;
-    else process.env.CONTEXTPLANE_GRAPH_SEARCH = prevGraph;
     try {
       rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     } catch {

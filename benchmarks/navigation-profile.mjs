@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { strict as assert } from 'node:assert';
+import { parseArgs } from 'node:util';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,11 +60,6 @@ function createFixtureRepo(root) {
       `export function helper${i}(x: number): number { return executeTask(x + ${i}); }`,
     ].join('\n'));
   }
-  execFileSync('git', ['init'], { cwd: root, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.email', 'bench@example.com'], { cwd: root, stdio: 'ignore' });
-  execFileSync('git', ['config', 'user.name', 'Bench'], { cwd: root, stdio: 'ignore' });
-  execFileSync('git', ['add', '.'], { cwd: root, stdio: 'ignore' });
-  execFileSync('git', ['commit', '-m', 'init'], { cwd: root, stdio: 'ignore' });
 }
 
 async function runNavCycle(index, rootDir, stages) {
@@ -84,6 +80,22 @@ async function runNavCycle(index, rootDir, stages) {
 }
 
 async function main() {
+  const { values } = parseArgs({
+    options: {
+      watch: { type: 'boolean' },
+      'no-watch': { type: 'boolean' },
+      'ttl-ms': { type: 'string', default: '0' },
+      samples: { type: 'string' },
+    },
+  });
+  assert(!(values.watch && values['no-watch']), 'Choose either --watch or --no-watch');
+  const ttlMs = Number(values['ttl-ms']);
+  const samples = values.samples === undefined ? undefined : Number(values.samples);
+  assert(/^\d+$/.test(values['ttl-ms']) && Number.isSafeInteger(ttlMs), 'Invalid --ttl-ms');
+  if (samples !== undefined) {
+    assert(/^\d+$/.test(values.samples) && Number.isSafeInteger(samples) && samples > 0, 'Invalid --samples');
+  }
+
   const baseTemp = mkdtempSync(join(tmpdir(), 'cgk-nav-prof-'));
   const prevCache = process.env.CONTEXTPLANE_CACHE_DIR;
   process.env.CONTEXTPLANE_CACHE_DIR = join(baseTemp, 'cache');
@@ -97,16 +109,17 @@ async function main() {
     // 1. Cold
     const coldStages = { index: [] };
     const db1 = openDatabase(dbPath);
-    const idx1 = new WorkspaceIndex(new SymbolStore(db1), repoDir);
+    const idx1 = new WorkspaceIndex(new SymbolStore(db1), repoDir, ttlMs, undefined);
     const coldRes = await runNavCycle(idx1, repoDir, coldStages);
     const cold = { ...summarize([coldRes.total], coldStages), digest: coldRes.digest };
 
-    // 2. Warm (N=9)
+    // 2. Warm
     const warmSamples = [];
     const warmStages = { index: [] };
     let warmDigest = '';
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (samples ?? 9); i++) {
       const r = await runNavCycle(idx1, repoDir, warmStages);
+      assert.equal(r.digest, cold.digest, "Warm digest mismatch");
       warmSamples.push(r.total);
       warmDigest = r.digest;
     }
@@ -114,14 +127,15 @@ async function main() {
     await idx1.close();
     db1.close();
 
-    // 3. Reopened (N=5)
+    // 3. Reopened
     const reopenedSamples = [];
     const reopenedStages = { index: [] };
     let reopenedDigest = '';
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (samples ?? 5); i++) {
       const db = openDatabase(dbPath);
-      const idx = new WorkspaceIndex(new SymbolStore(db), repoDir);
+      const idx = new WorkspaceIndex(new SymbolStore(db), repoDir, ttlMs, undefined);
       const r = await runNavCycle(idx, repoDir, reopenedStages);
+      assert.equal(r.digest, cold.digest, "Reopened digest mismatch");
       reopenedSamples.push(r.total);
       reopenedDigest = r.digest;
       await idx.close();
@@ -129,18 +143,20 @@ async function main() {
     }
     const reopened = { ...summarize(reopenedSamples, reopenedStages), digest: reopenedDigest };
 
-    // 4. Edited (N=5)
+    // 4. Edited
     const editedSamples = [];
     const editedStages = { index: [] };
     let editedDigest = '';
     const dbEdit = openDatabase(dbPath);
-    const idxEdit = new WorkspaceIndex(new SymbolStore(dbEdit), repoDir);
-    for (let i = 0; i < 5; i++) {
+    // Each edit must trigger a timed refresh even when warm runs use a cache TTL.
+    const idxEdit = new WorkspaceIndex(new SymbolStore(dbEdit), repoDir, 0, undefined);
+    for (let i = 0; i < (samples ?? 5); i++) {
       writeFileSync(join(repoDir, 'src', 'service.ts'), [
         "import { Engine, computeScore } from './core.js';",
         `export function executeTask(n: number): number { return new Engine().run(n + ${i + 1}) + computeScore(n); }`,
       ].join('\n'));
       const r = await runNavCycle(idxEdit, repoDir, editedStages);
+      assert.notEqual(r.digest, editedDigest || cold.digest, "Edit did not change digest");
       editedSamples.push(r.total);
       editedDigest = r.digest;
     }
@@ -148,24 +164,29 @@ async function main() {
     await idxEdit.close();
     dbEdit.close();
 
-    // 5. Watcher fallback (N=5)
-    const watchSamples = [];
-    const watchStages = { index: [] };
-    let watchDigest = '';
-    let watcherActive = false;
-    const dbWatch = openDatabase(dbPath);
-    const idxWatch = new WorkspaceIndex(new SymbolStore(dbWatch), repoDir, { watch: true });
-    watcherActive = idxWatch.watcherActive;
-    for (let i = 0; i < 5; i++) {
-      const r = await runNavCycle(idxWatch, repoDir, watchStages);
-      watchSamples.push(r.total);
-      watchDigest = r.digest;
+    const results = { cold, warm, reopened, edited };
+    if (!values['no-watch']) {
+      const watchSamples = [];
+      const watchStages = { index: [] };
+      const dbWatch = openDatabase(dbPath);
+      const idxWatch = new WorkspaceIndex(new SymbolStore(dbWatch), repoDir, ttlMs, dbPath);
+      try {
+        for (let i = 0; i < (samples ?? 5); i++) {
+          const r = await runNavCycle(idxWatch, repoDir, watchStages);
+          assert.equal(idxWatch.watcherActive, true, 'Watcher inactive');
+          assert.equal(r.digest, edited.digest, 'Watcher digest mismatch');
+          watchSamples.push(r.total);
+        }
+        results.watcher_fallback = {
+          ...summarize(watchSamples, watchStages), watcherActive: idxWatch.watcherActive, digest: edited.digest,
+        };
+      } finally {
+        await idxWatch.close();
+        dbWatch.close();
+      }
     }
-    const watcher_fallback = { ...summarize(watchSamples, watchStages), watcherActive, digest: watchDigest };
-    await idxWatch.close();
-    dbWatch.close();
 
-    console.log(JSON.stringify({ cold, warm, reopened, edited, watcher_fallback }, null, 2));
+    console.log(JSON.stringify(results, null, 2));
   } finally {
     if (prevCache === undefined) delete process.env.CONTEXTPLANE_CACHE_DIR;
     else process.env.CONTEXTPLANE_CACHE_DIR = prevCache;
