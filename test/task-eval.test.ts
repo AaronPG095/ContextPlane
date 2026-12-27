@@ -24,8 +24,8 @@ test('session ratchet covers three turns per source in all five modes', () => {
   }
   expect(report.totalTokens).toBeLessThan(report.baselineTokens);
   const search = report.results.find(row => row.mode === 'edit' && row.id === 'MAX_PER_FILE')!;
-  expect(search.turns.map(t => t.tokens)).toEqual([717, 227, 197]);
-  expect(search.turns.map(t => t.baselineTokens)).toEqual([717, 720, 720]);
+  expect(search.turns.map(t => t.tokens)).toEqual([682, 239, 213]);
+  expect(search.turns.map(t => t.baselineTokens)).toEqual([682, 685, 685]);
 });
 
 test('session ratchet rejects coverage gaps, stale evidence, fallback and individual overruns', () => {

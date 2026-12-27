@@ -1,9 +1,11 @@
+import { budgetRows, RESPONSE_CHAR_BUDGET } from './response-budget.js';
 import type { SymbolStore } from '../store/symbols.js';
 
 export interface FindReferencesInput {
   symbol: string;
   file?: string;
   limit?: number;
+  maxChars?: number;
 }
 
 export interface FindReferencesResult {
@@ -20,19 +22,23 @@ export function findReferences(
   input: FindReferencesInput,
 ): FindReferencesResult {
   const symbol = input.symbol.trim();
-  const refs = store.findReferences(symbol, input.limit ?? 100, input.file);
+  const maxChars = Math.min(input.maxChars ?? RESPONSE_CHAR_BUDGET, RESPONSE_CHAR_BUDGET);
+  const limit = Math.min(Number.MAX_SAFE_INTEGER - 1, input.limit ?? 100);
+  const refs = store.findReferences(symbol, limit + 1, input.file);
   if (refs.length === 0) {
     return {
       symbol,
       count: 0,
-      content: `(no references found for "${symbol}")`,
+      content: `(no references found for "${symbol}")`.slice(0, maxChars),
     };
   }
 
-  const lines = refs.map((r) => `${r.rel_path}:L${r.line_no} | ${r.snippet}`);
+  const lines = refs.slice(0, limit).map((r) => `${r.rel_path}:L${r.line_no} | ${r.snippet}`);
+  const { content, included } = budgetRows(lines, refs.length - lines.length,
+    count => `... (${count}${refs.length > limit ? '+' : ''} references omitted; narrow file or increase limit)`, maxChars);
   return {
     symbol,
-    count: refs.length,
-    content: lines.join('\n'),
+    count: included,
+    content,
   };
 }

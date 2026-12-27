@@ -11,7 +11,7 @@ function capLine(text: string): string {
 }
 
 export function compressSearch(lines: OutputLine[], exitCode: number, maxChars?: number): string {
-  const grouped = new Map<string, Array<{ raw: string; detail: string }>>();
+  const grouped = new Map<string, string[]>();
   const diagnostics: string[] = [];
   let matches = 0;
   let shown = 0;
@@ -32,7 +32,7 @@ export function compressSearch(lines: OutputLine[], exitCode: number, maxChars?:
     if (shown >= MAX_MATCHES) continue;
     const group = grouped.get(file) ?? [];
     if (group.length >= MAX_PER_FILE) continue;
-    group.push({ raw: capLine(raw), detail: capLine(`  ${detail}`) });
+    group.push(capLine(`  ${detail}`));
     grouped.set(file, group);
     shown += 1;
   }
@@ -40,13 +40,13 @@ export function compressSearch(lines: OutputLine[], exitCode: number, maxChars?:
   const out = [`[search] exit=${exitCode} (${matches} ${matches === 1 ? 'match' : 'matches'})`];
   for (const [file, group] of grouped) {
     if (file) out.push(capLine(`${file}:`));
-    out.push(...group.map(({ detail }) => detail));
+    out.push(...group);
   }
   if (matches > shown) out.push(`... (${matches - shown} matches omitted; use fetch_chunk)`);
   if (diagnostics.length) out.push('Diagnostics:', ...diagnostics);
   const summary = out.join('\n');
   if (maxChars !== undefined && summary.length > maxChars) {
-    return [...Array.from(grouped.values()).flatMap((group) => group.map(({ raw }) => raw)), ...diagnostics].join('\n');
+    return lines.map(({ text }) => text.trimEnd()).filter(text => text.trim()).join('\n');
   }
   return summary;
 }

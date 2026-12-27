@@ -45,32 +45,38 @@ export class SessionBudgetTracker {
   }
 }
 
+export function boundSummary(text: string, maxChars = RESPONSE_CHAR_BUDGET): string {
+  if (text.length <= maxChars) return text;
+  const notice = '\n... (summary truncated; use fetch_chunk)';
+  const end = safeFragmentEnd(text, maxChars - notice.length);
+  return text.slice(0, end) + notice;
+}
+
 /** Keep whole map rows and account for the omission notice in the same budget. */
 export function budgetRows(
   rows: string[],
   omitted: number,
   notice: (count: number) => string,
+  maxChars = RESPONSE_CHAR_BUDGET,
 ): { content: string; included: number } {
   const full = (omitted ? [...rows, notice(omitted)] : rows).join('\n');
-  if (full.length <= RESPONSE_CHAR_BUDGET) {
-    return { content: full, included: rows.length };
-  }
+  if (full.length <= maxChars) return { content: full, included: rows.length };
 
   let length = 0;
   let included = 0;
   for (const row of rows) {
     const remaining = omitted + rows.length - included - 1;
     const nextLength = length + row.length + (included > 0 ? 1 : 0);
-    if (nextLength + (remaining ? 1 + notice(remaining).length : 0) > RESPONSE_CHAR_BUDGET) {
+    if (nextLength + (remaining ? 1 + notice(remaining).length : 0) > maxChars) {
       break;
     }
     length = nextLength;
     included += 1;
   }
-  return {
-    content: [...rows.slice(0, included), notice(omitted + rows.length - included)].join('\n'),
-    included,
-  };
+  const remaining = omitted + rows.length - included;
+  const visible = rows.slice(0, included);
+  if (remaining) visible.push(notice(remaining));
+  return { content: visible.join('\n').slice(0, maxChars), included };
 }
 
 /** Prefer line boundaries. A line larger than a page is returned in exact fragments. */
@@ -79,14 +85,31 @@ export function budgetPage(
   offset: number,
   prefix: string,
   continuationText: (offset: number) => string,
+  maxChars = RESPONSE_CHAR_BUDGET,
+  maxTokens?: number,
 ): { end: number; footer: string } {
-  const capacity = RESPONSE_CHAR_BUDGET - prefix.length;
-  if (body.length - offset <= capacity) return { end: body.length, footer: '' };
+  const capacity = maxChars - prefix.length;
+  const fits = (end: number, footer: string) => maxTokens === undefined ||
+    countExactTokens(prefix + body.slice(offset, end) + footer) <= maxTokens;
+  if (body.length - offset <= capacity && fits(body.length, '')) return { end: body.length, footer: '' };
 
   // Reserve space for the largest possible offset, including its decimal digits.
-  const limit = offset + capacity - continuationText(body.length).length;
+  let limit = Math.min(body.length - 1, offset + capacity - continuationText(body.length).length);
+  if (maxTokens !== undefined) {
+    let low = offset;
+    let high = limit;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (fits(mid, continuationText(mid))) low = mid;
+      else high = mid - 1;
+    }
+    limit = low;
+  }
   const newline = body.lastIndexOf('\n', limit - 1);
   const end = newline >= offset ? newline + 1 : safeFragmentEnd(body, limit);
+  if (end <= offset || !fits(end, continuationText(end))) {
+    throw new Error('Insufficient response budget for continuation.');
+  }
   return { end, footer: continuationText(end) };
 }
 

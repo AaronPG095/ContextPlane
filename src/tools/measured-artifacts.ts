@@ -44,10 +44,13 @@ export async function measuredRunCompact(measurement: Measurement, input: RunCom
   return { result, text };
 }
 
-export function measuredFetchChunk(measurement: Measurement, input: FetchChunkInput, surface: 'cli' | 'mcp'): string {
+export function measuredFetchChunk(
+  measurement: Measurement, input: FetchChunkInput, surface: 'cli' | 'mcp',
+  pageBudget?: { maxChars: number; maxTokens: number },
+): string {
   const { artifactStore, telemetryStore, sessionId } = measurement;
   const started = Date.now();
-  const result = fetchChunk(artifactStore, input);
+  const result = fetchChunk(artifactStore, input, undefined, pageBudget);
   const text = formatFetchHeader(result) + result.content + (surface === 'cli' ? '\n' : '');
   recordToolEvent(telemetryStore, sessionId, {
     tool: 'fetch_chunk',

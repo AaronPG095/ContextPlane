@@ -32,6 +32,8 @@ export interface ReadSymbolsInput {
   rootDir: string;
   file: string;
   symbols: string[];
+  maxChars?: number;
+  maxTokens?: number;
   profile?: RenderProfile;
   includeDeps?: boolean;
   cursor?: string;
@@ -193,5 +195,5 @@ function readIndexedSymbols(store: SymbolStore, input: ReadSymbolsInput): ReadSy
     throw new Error('Invalid read_symbol cursor offset.');
   }
 
-  return renderSymbolPage(file, layout, offset, (end) => `${end}.${sourceHash}.${layoutHash}`);
+  return renderSymbolPage(file, layout, offset, (end) => `${end}.${sourceHash}.${layoutHash}`, input.maxChars, input.maxTokens);
 }

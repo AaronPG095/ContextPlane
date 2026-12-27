@@ -67,6 +67,8 @@ export function renderSymbolPage(
   { body, itemRanges, dependencyRanges, profile }: ReturnType<typeof layoutSymbols>,
   offset: number,
   cursorAt: (end: number) => string,
+  maxChars?: number,
+  maxTokens?: number,
 ): ReadSymbolsResult {
   let prefix = file.length <= 1024 ? `${file}:\n` : 'Source:\n';
   if (profile !== 'standard' && offset > 0) {
@@ -79,7 +81,7 @@ export function renderSymbolPage(
   }
   const { end, footer } = budgetPage(body, offset, prefix, (end) => profile === 'standard'
     ? `\n... (continue read_symbol with the same arguments and cursor="${cursorAt(end)}")`
-    : `\ncursor=${cursorAt(end)}`,
+    : `\ncursor=${cursorAt(end)}`, maxChars, maxTokens,
   );
   const content = body.slice(offset, end) + footer;
   const pageItems = itemRanges

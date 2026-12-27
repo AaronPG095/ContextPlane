@@ -3,7 +3,7 @@ import { compressOutput, type CompressorRuleName } from '../compress/registry.js
 import { runCommand, type RunCommandResult } from '../compress/runner.js';
 import type { ArtifactRecord, ArtifactStore } from '../store/artifacts.js';
 import { fetchChunk } from './fetch-chunk.js';
-import { RESPONSE_CHAR_BUDGET } from './response-budget.js';
+import { RESPONSE_CHAR_BUDGET, boundSummary } from './response-budget.js';
 import { compressStructuralEvidence } from '../compaction/structural-evidence.js';
 
 export interface RunCompactInput {
@@ -38,9 +38,6 @@ export function formatRunHeader(result: Pick<RunCompactResult, 'artifact_id' | '
   return `artifact_id=${result.artifact_id} exit=${result.exit_code} rule=${result.rule} lines=${result.raw_lines}->${result.summary_lines}\n`;
 }
 
-const stripLinePrefix = (line: string): string =>
-  line.trim().replace(/^L\d+:\s*/, '');
-
 const RULE_HEADER_RE =
   /^\[(?:dotnet|vitest|node-test|go|git(?:\s+(?:diff|status|log))?|tsc|eslint|pytest|search|json|custom:[a-z0-9-]+|generic(?::json)?)\]\s+exit=/;
 
@@ -50,41 +47,21 @@ function splitSummaryBody(text: string): string[] {
 }
 
 function computeDeltaSummary(
+  store: ArtifactStore,
   prev: ArtifactRecord,
-  currentSummary: string,
-  exitCode: number,
-  rawLines: number,
+  current: ArtifactRecord,
 ): string | null {
-  if (!prev.summary_text) return null;
-
+  const { exit_code: exitCode, raw_lines: rawLines, summary_text: currentSummary } = current;
+  if (!prev.summary_text || !currentSummary) return null;
   const prevBody = splitSummaryBody(prev.summary_text);
   const currBody = splitSummaryBody(currentSummary);
-
-  const prevNormMap = new Map<string, string>();
-  for (const line of prevBody) {
-    const t = line.trim();
-    if (!t || t.endsWith(':')) continue;
-    prevNormMap.set(stripLinePrefix(t), t);
-  }
-
-  const currNormMap = new Map<string, string>();
-  for (const line of currBody) {
-    const t = line.trim();
-    if (!t || t.endsWith(':')) continue;
-    currNormMap.set(stripLinePrefix(t), t);
-  }
-
-  const resolved: string[] = [];
-  for (const [norm, orig] of prevNormMap) {
-    if (!currNormMap.has(norm)) resolved.push(orig);
-  }
-
-  const added: string[] = [];
-  for (const [norm, orig] of currNormMap) {
-    if (!prevNormMap.has(norm)) added.push(orig);
-  }
-
+  // Compare by position, retaining file headers, repeated matches and line numbers.
+  const resolved = prevBody.filter((line, index) => line !== currBody[index]);
+  const added = currBody.filter((line, index) => line !== prevBody[index]);
   if (prev.exit_code === exitCode && resolved.length === 0 && added.length === 0) {
+    if (!store.sameOutput(prev, current)) {
+      return `[delta vs ${prev.id}] Raw output changed outside the summary; use fetch_chunk.`;
+    }
     return `[delta vs ${prev.id}] No change (exit=${exitCode}, raw_lines=${rawLines}).`;
   }
 
@@ -99,7 +76,7 @@ function computeDeltaSummary(
     out.push(`New (${added.length}):`);
     for (const a of added) out.push(`  + ${a}`);
   }
-  const unchangedCount = currNormMap.size - added.length;
+  const unchangedCount = currBody.length - added.length;
   if (unchangedCount > 0) {
     out.push(`Unchanged: ${unchangedCount} item(s)`);
   }
@@ -160,7 +137,7 @@ function saveCompactResult(
   });
 
   const deltaSummary = prev
-    ? computeDeltaSummary(prev, compressed.summary, record.exit_code, record.raw_lines)
+    ? computeDeltaSummary(store, prev, record)
     : null;
   let finalSummary = deltaSummary ?? compressed.summary;
   let continuation: string | undefined;
@@ -196,6 +173,13 @@ function saveCompactResult(
   }
   if (input.compressEvidence === true && input.structuralEvidenceCompression === true) {
     finalSummary = compressStructuralEvidence(finalSummary);
+  }
+  if (!focusQuery) {
+    const header = formatRunHeader({
+      artifact_id: record.id, exit_code: record.exit_code, rule: compressed.rule,
+      raw_lines: record.raw_lines, summary_lines: RESPONSE_CHAR_BUDGET,
+    });
+    finalSummary = boundSummary(finalSummary, RESPONSE_CHAR_BUDGET - header.length - 1);
   }
   const summaryLines = finalSummary ? finalSummary.split('\n').length : 0;
 

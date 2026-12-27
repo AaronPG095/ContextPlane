@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createGatekeeperServer } from '../src/server.js';
-import { runBatchQuery } from '../src/tools/batch-query.js';
+import { runBatchQuery, runAdaptiveNavigation } from '../src/tools/batch-query.js';
 import { countExactTokens } from '../src/budget/token-counter.js';
 import { SessionBudgetTracker } from '../src/tools/response-budget.js';
 import { createWorkspaceSessions } from '../src/workspace-session.js';
@@ -82,6 +82,7 @@ describe('batch_query read-only navigation pipeline', () => {
         },
       );
       expect(bigOut).toContain('## [r0] read_symbol (ok)');
+      expect(bigOut).toMatch(/continue read_symbol .*cursor="\d+\.[a-f0-9]{64}\.[a-f0-9]{64}"/);
       expect(bigOut).toContain('## [tail_err] read_symbol (error)');
       expect(bigOut).toContain('Truncated batch_query output');
       expect(bigOut).toContain('Errors in batch:');
@@ -89,6 +90,34 @@ describe('batch_query read-only navigation pipeline', () => {
       expect(bigOut.length).toBeLessThanOrEqual(12000);
       expect(countExactTokens(bigOut)).toBeLessThanOrEqual(3000);
 
+      const deps = {
+        ...workspace, budget: new SessionBudgetTracker(), sessionId: 'continued',
+        refreshFile: (target: string) => workspace.index.refreshFile(target),
+      };
+      const adaptive = await runAdaptiveNavigation(deps, {
+        intent: 'understand', confidence: 1, remaining_tokens: 800, file: 'large.ts', symbol: 'large',
+      });
+      const cursor = adaptive.match(/cursor="([^"]+)"/)?.[1];
+      expect(cursor).toBeDefined();
+      expect(countExactTokens(adaptive)).toBeLessThanOrEqual(800);
+      const next = await runBatchQuery(deps, { steps: [
+        { tool: 'read_symbol', args: { file: 'large.ts', symbol: 'large', cursor } },
+      ] });
+      const lastLine = Number(adaptive.match(/L(\d+):[^\n]*\n\n?\.\.\. \(continue/)?.[1]);
+      expect(next).toContain(`L${lastLine + 1}:`);
+
+      const artifact = workspace.artifactStore.saveArtifact({
+        command: 'fixture', cwd: tmp, exitCode: 0, durationMs: 0, summaryText: '',
+        lines: [{ stream: 'stdout', text: 'needle '.repeat(5_000) }],
+      });
+      const args = { artifact_id: artifact.id, query: 'needle' };
+      const page = await runBatchQuery({ ...deps, budget: new SessionBudgetTracker(300) },
+        { steps: [{ tool: 'fetch_chunk', args }] });
+      const fetchCursor = page.match(/continue fetch_chunk with cursor="([^"]+)"/)?.[1];
+      expect(fetchCursor).toBeDefined();
+      expect(countExactTokens(page)).toBeLessThanOrEqual(300);
+      const offset = Number(fetchCursor!.split('.')[2]);
+      expect(page).toContain(('*L1: ' + 'needle '.repeat(5_000)).slice(0, offset) + '\n... (continue');
       const shared = new SessionBudgetTracker(100, 140);
       const query = () => runBatchQuery({
         ...workspace, budget: shared, sessionId: 'limited',
@@ -99,9 +128,13 @@ describe('batch_query read-only navigation pipeline', () => {
       ] });
       const responses = await Promise.all([query(), query(), query()]);
       const costs = responses.map(countExactTokens);
-      expect(Math.max(...costs)).toBe(100);
-      expect(costs.reduce((sum, n) => sum + n, 0)).toBe(140);
-      expect(await query()).toBe('');
+      // Whole lines and intact cursors can leave a few tokens unused.
+      expect(Math.max(...costs)).toBeLessThanOrEqual(100);
+      expect(costs.reduce((sum, n) => sum + n, 0) + shared.available).toBe(140);
+      expect(costs.reduce((sum, n) => sum + n, 0)).toBeGreaterThan(100);
+      for (const response of responses) {
+        if (response.includes('cursor=')) expect(response).toMatch(/cursor="\d+\.[a-f0-9]{64}\.[a-f0-9]{64}"/);
+      }
       await sessions.close();
     } finally {
       rmSync(tmp, { recursive: true, force: true });

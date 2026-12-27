@@ -13,6 +13,7 @@ const GH_ACTIONS_PREFIX_RE =
 export function compressGeneric(lines: OutputLine[], exitCode: number): string {
   const deduped: Array<{ lineNo: number; text: string; count: number }> = [];
   const errorLines: string[] = [];
+  const diagnostics = new Set<string>();
   const stripGhPrefix =
     lines.filter((l) => GH_ACTIONS_PREFIX_RE.test(l.text)).length >= 3;
 
@@ -25,7 +26,8 @@ export function compressGeneric(lines: OutputLine[], exitCode: number): string {
     if (!text.trim()) continue;
 
     const isError = ERROR_LINE_RE.test(text);
-    if (isError && errorLines.length < 25) {
+    if (isError && errorLines.length < 25 && !diagnostics.has(text)) {
+      diagnostics.add(text);
       errorLines.push(`L${lineNo}: ${text.trim()}`);
     }
     if (!isError && PROGRESS_NOISE_RE.test(text)) continue;
@@ -63,14 +65,15 @@ export function compressGeneric(lines: OutputLine[], exitCode: number): string {
   const formatEntry = (e: { lineNo: number; text: string; count: number }) =>
     e.count > 1 ? `L${e.lineNo}: ${e.text} (x${e.count})` : `L${e.lineNo}: ${e.text}`;
 
-  if (deduped.length <= 20) {
-    for (const entry of deduped) out.push(formatEntry(entry));
+  const preview = deduped.filter(entry => !diagnostics.has(entry.text));
+  if (preview.length <= 20) {
+    for (const entry of preview) out.push(formatEntry(entry));
   } else {
     out.push('Head:');
-    for (const entry of deduped.slice(0, 8)) out.push(`  ${formatEntry(entry)}`);
-    out.push(`... (${deduped.length - 16} unique lines omitted; use fetch_chunk) ...`);
+    for (const entry of preview.slice(0, 8)) out.push(`  ${formatEntry(entry)}`);
+    out.push(`... (${preview.length - 16} unique lines omitted; use fetch_chunk) ...`);
     out.push('Tail:');
-    for (const entry of deduped.slice(-8)) out.push(`  ${formatEntry(entry)}`);
+    for (const entry of preview.slice(-8)) out.push(`  ${formatEntry(entry)}`);
   }
 
   return out.join('\n');

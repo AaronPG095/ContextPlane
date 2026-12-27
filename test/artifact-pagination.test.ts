@@ -50,6 +50,16 @@ describe('artifact pagination', () => {
     return body;
   }
 
+  it('pages all search matches beyond 50 and emits overlapping context only once', () => {
+    const lines = Array.from({ length: 130 }, (_, i) => i % 2 ? 'context' : 'needle');
+    const artifact_id = save(store, lines);
+    const input = { artifact_id, query: 'needle', context_lines: 1 };
+    expect(fetchChunk(store, input)).toMatchObject({ returned_lines: 50, truncated: true });
+    const expected = lines.map((text, i) => `${i % 2 ? ' ' : '*'}L${i + 1}: ${text}`);
+    expect(collect(input)).toBe([...expected.filter(row => row.startsWith('*')),
+      ...expected.filter(row => row.startsWith(' '))].join('\n'));
+  });
+
   it('recovers head and range pages, including whitespace and oversized Unicode lines', () => {
     const lines = Array.from({ length: 60 }, (_, i) => i === 1 ? `  ${'🧪x'.repeat(5_000)}\0${'🧪x'.repeat(5_000)}  ` : `row ${i + 1}`);
     const artifact_id = save(store, lines);

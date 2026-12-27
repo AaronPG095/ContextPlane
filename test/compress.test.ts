@@ -162,7 +162,7 @@ describe('compressOutput', () => {
       stream: 'stdout' as const, text: `a:${index + 1}:x`,
     }));
     expect(compressOutput('rg x', tinyMatches, 0).summary.split('\n')).toEqual(
-      tinyMatches.slice(0, 5).map((line) => line.text),
+      tinyMatches.map((line) => line.text),
     );
   });
 
@@ -211,6 +211,17 @@ describe('compressOutput', () => {
     expect(res.summary).toContain('[lockfile collapsed]');
     expect(res.summary).toContain('src/tools/run-compact.ts +1/-1');
     expect(res.summary).toContain('const timeoutMs = input.timeoutMs ?? 120_000;');
+  });
+
+  it('bounds a 500 KB diagnostic and avoids repeating it in the preview', () => {
+    const text = 'error: ' + 'x'.repeat(500_000);
+    const { summary } = compressOutput('custom-cli', [{ stream: 'stderr', text }], 1);
+    expect(summary.length).toBeLessThanOrEqual(12_000);
+    expect(summary).toContain('L1: error:');
+    expect(summary).toContain('fetch_chunk');
+    const repeated = compressOutput('custom-cli', [{ stream: 'stderr', text: 'error: failure' },
+      { stream: 'stderr', text: 'error: failure' }], 1);
+    expect(repeated.summary.match(/error: failure/g)).toHaveLength(1);
   });
 
   it('falls back to generic compressor and deduplicates repeated lines', () => {
