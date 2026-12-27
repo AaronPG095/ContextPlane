@@ -56,6 +56,7 @@ it('aggregates an isolated session across caches and includes only retained, ref
       }
     }
     const ledger = readSessionLedger(paths, 'target');
+    expect(ledger.tokenEstimate).toBe('utf16_chars_div_4');
     expect(ledger.totals).toEqual({ calls: 4, baselineTokens: 50, returnedTokens: 20, savedTokens: 30 });
     expect(ledger.byTool).toMatchObject([
       { tool: 'fetch_chunk', calls: 2, savedTokens: -10 },
@@ -66,6 +67,13 @@ it('aggregates an isolated session across caches and includes only retained, ref
     expect(readSessionLedger(paths).sessionId).toBe('other');
     expect(readSessionLedger(paths, 'unknown').totals.calls).toBe(0);
 
+    const calibrated = openDatabase(paths[0]);
+    new TelemetryStore(calibrated).recordEvent({
+      tool: 'repo_map', target: '.', baselineChars: 4, returnedChars: 4,
+      baselineText: 'test', returnedText: 'test', durationMs: 1, sessionId: 'calibrated',
+    });
+    calibrated.close();
+    expect(readSessionLedger(paths, 'calibrated').tokenEstimate).toBe('calibrated');
     const oldPath = join(dir, 'legacy.db');
     const legacy = openDatabase(oldPath);
     new TelemetryStore(legacy).recordEvent({
@@ -118,7 +126,7 @@ it('exports real stdio MCP and CLI tool activity as a shared session in JSON and
     expect(json).toMatchObject({
       schemaVersion: 1,
       sessionId: 'test-session',
-      tokenEstimate: 'utf16_chars_div_4',
+      tokenEstimate: 'calibrated_with_utf16_chars_div_4_fallback',
       totals: { calls: 3 },
       byTool: [
         { tool: 'fetch_chunk', calls: 1 },

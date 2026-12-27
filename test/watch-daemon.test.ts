@@ -24,6 +24,31 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+it('honors disabled incremental indexing on watcher startup and full refresh', async () => {
+  const { createWorkspaceSessions: create } = await import('../dist/src/workspace-session.js');
+  writeFileSync(join(root, 'source.ts'), 'export function source() {}');
+  const db = openDatabase(dbPath);
+  const store = new SymbolStore(db);
+  await indexWorkspace(store, root);
+  const hash = store.getFileMeta('source.ts')!.sha256;
+  // Simulate stale content behind a matching stat key.
+  const stale = db.prepare("UPDATE files SET sha256 = 'stale' WHERE rel_path = 'source.ts'");
+  stale.run();
+  const sessions = create({ rootDir: root, dbPath, watch: true, incrementalIndexing: false });
+  try {
+    const { index } = sessions.defaultWorkspace;
+    await index.ensureIndexed();
+    expect(index.watcherActive).toBe(true);
+    expect(store.getFileMeta('source.ts')!.sha256).toBe(hash);
+    stale.run();
+    await index.refreshFile('.gitignore');
+    expect(store.getFileMeta('source.ts')!.sha256).toBe(hash);
+  } finally {
+    await sessions.close();
+    db.close();
+  }
+});
+
 it('keeps a leased database open while an accepted request drains', async () => {
   vi.stubEnv('CONTEXTPLANE_CACHE_DIR', join(root, '.contextplane', 'cache'));
   const sessions = createWorkspaceSessions({ rootDir: root, dbPath: ':memory:' });

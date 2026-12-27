@@ -52,6 +52,29 @@ function snapshot(db: ReturnType<typeof openDatabase>, store: SymbolStore) {
   };
 }
 
+it('invalidates an unchanged caller when deleting one ambiguous import candidate', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cgk-ambiguous-'));
+  const db = openDatabase(':memory:');
+  const store = new SymbolStore(db);
+  try {
+    for (const file of ['base.ts', 'base.tsx']) {
+      writeFileSync(join(root, file), 'export function base() {}');
+    }
+    writeFileSync(join(root, 'caller.ts'), "import { base } from './base'; export function caller() { base(); }");
+    await indexWorkspace(store, root);
+    expect(store.findReferences('base', 10, 'base.ts')).toEqual([]);
+    const invalidate = vi.fn();
+    store.onIndexChange = invalidate;
+    unlinkSync(join(root, 'base.tsx'));
+    expect(await indexWorkspace(store, root)).toMatchObject({ indexed: 0, pruned: 1 });
+    expect(store.findReferences('base', 10, 'base.ts')).toMatchObject([{ rel_path: 'caller.ts' }]);
+    expect(invalidate).toHaveBeenCalledWith(expect.arrayContaining(['caller.ts']));
+  } finally {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it('matches a clean graph after 100 seeded edit, rename and delete sequences', async () => {
   const random = seededRandom();
   const root = mkdtempSync(join(tmpdir(), 'cgk-invalidation-'));

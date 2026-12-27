@@ -56,10 +56,13 @@ input.on('line', (line) => {
   } else if (method === 'ping') {
     reply({});
   } else if (method === 'tools/list') {
+    if (process.argv[2] === 'verbs') {
+      return reply({ tools: [{ ...echo, name: 'echo_short' }, { ...echo, name: 'echo_long' }] });
+    }
     reply(params?.cursor === 'next'
       ? { tools: [{ name: 'fetch_chunk', inputSchema: { type: 'object' } }] }
       : { tools: [echo], nextCursor: 'next' });
-  } else if (method === 'tools/call' && params.name === echo.name) {
+  } else if (method === 'tools/call' && params.name === echo.name || params.name === 'echo_short') {
     const large = params.arguments.description === 'large';
     const value = large ? largeValue : params.arguments.description;
     reply({ content: [{ type: 'text', text: value }], structuredContent: large ? { value, rows } : { value } });
@@ -80,6 +83,17 @@ function firstText(result: Awaited<ReturnType<Client['callTool']>>): string {
 describe('MCP compression gateway', () => {
   const sessions: { dir: string; transport: StdioClientTransport }[] = [];
 
+  it('dispatches opt-in domain calls over stdio and handles help locally', async () => {
+    const client = await connect('--collapse-tools');
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(['echo', 'fetch_chunk']);
+    const call = (verb: string) => client.callTool({
+      name: 'echo', arguments: { verb, args: { description: 'short' } },
+    });
+    expect(firstText(await call('short'))).toBe('short');
+    expect(firstText(await call('help'))).toBe('short, long');
+    await expect(call('unknown')).rejects.toThrow('Unknown verb');
+  });
+
   afterEach(async () => {
     for (const { dir, transport } of sessions.splice(0)) {
       await transport.close();
@@ -88,13 +102,14 @@ describe('MCP compression gateway', () => {
   });
 
   async function connect(...flags: string[]): Promise<Client> {
+    const verbs = flags.includes('--collapse-tools');
     const dir = mkdtempSync(join(tmpdir(), 'cgk-gateway-'));
     const fixture = join(dir, 'server.cjs');
     writeFileSync(fixture, upstreamProgram);
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--import', 'tsx', cli, '--root', dir, '--db', join(dir, 'index.db'), 'proxy', ...flags, '--',
-        process.execPath, fixture, '--upstream-name'],
+        process.execPath, fixture, verbs ? 'verbs' : '--upstream-name'],
       stderr: 'pipe',
     });
     sessions.push({ dir, transport });

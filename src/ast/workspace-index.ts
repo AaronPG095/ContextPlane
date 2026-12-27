@@ -26,7 +26,7 @@ export class WorkspaceIndex {
     });
     store.onIndexChange = invalidate;
     if (watchDbPath) {
-      this.watcher = new WorkspaceWatcher(rootDir, watchDbPath, invalidate);
+      this.watcher = new WorkspaceWatcher(rootDir, watchDbPath, invalidate, incrementalIndexing);
       void this.watcher.ready.catch(() => {
         // On-demand indexing remains available if the watcher cannot start.
       });

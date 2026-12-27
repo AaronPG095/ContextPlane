@@ -46,7 +46,7 @@ Usage:
   contextplane serve --http [--port <p>] [--host <h>] [--allowed-host <h>] [--token <t>] [--allow-write]  Serve /mcp on 127.0.0.1:3000
   contextplane daemon [--root <dir>] [--db <path>] [--watch]  Start the shared query daemon
   contextplane --daemon [--root <dir>] [--db <path>]  Relay MCP stdio to the daemon
-  contextplane proxy [--shrink-schemas] -- <cmd> [args...]  Wrap an upstream MCP stdio server
+  contextplane proxy [--shrink-schemas] [--collapse-tools] -- <cmd> [args...]  Wrap an upstream MCP stdio server
   contextplane run <command...>             Run command & print compact summary
   contextplane fetch <artifact_id> [--query <q>] [--range <a..b>] [--context <n>] [--max-lines <n>] [--cursor <cursor>]
   contextplane [--root <dir>] [--db <path>] impact <file> <symbol>
@@ -589,14 +589,17 @@ async function main(): Promise<void> {
   }
 
   if (sub === 'proxy') {
-    const shrinkSchemas = rest[1] === '--shrink-schemas';
-    const separator = shrinkSchemas ? 2 : 1;
+    const separator = rest.indexOf('--', 1);
+    const flags = rest.slice(1, separator);
+    const shrinkSchemas = flags.includes('--shrink-schemas');
+    const collapseTools = flags.includes('--collapse-tools');
     const [, command, ...args] = rest.slice(separator);
-    if (rest[separator] !== '--' || !command?.trim()) {
-      throw new Error('Usage: contextplane proxy [--shrink-schemas] -- <cmd> [args...]');
+    if (separator < 0 || !command?.trim() ||
+        flags.some(flag => flag !== '--shrink-schemas' && flag !== '--collapse-tools')) {
+      throw new Error('Usage: contextplane proxy [--shrink-schemas] [--collapse-tools] -- <cmd> [args...]');
     }
     const { runMcpProxy } = await import('./proxy/mcp-proxy.js');
-    await runMcpProxy({ command, args, shrinkSchemas, rootDir, dbPath });
+    await runMcpProxy({ command, args, shrinkSchemas, collapseTools, rootDir, dbPath });
     return;
   }
 

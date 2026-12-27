@@ -4,7 +4,7 @@ import type { SupportedLang } from './parser.js';
 import { languageIndexAdapterFor, type BindingMetadata } from './binding-resolver.js';
 import { declarationSpan } from './bindings/static.js';
 import { cleanComment, leadingComments, makeSignature, type AddRef, type SyntaxNode } from './syntax.js';
-import { defaultExportKind } from './typescript-bindings.js';
+import { defaultExportKind, isTypeReference } from './typescript-bindings.js';
 
 export interface ExtractedFileAst {
   symbols: SymbolInput[];
@@ -260,7 +260,7 @@ function walkTypeScript(
       }
       // Also collect type references on heritage/params outside body.
       for (const child of node.namedChildren) {
-        if (child !== body && child.type !== 'type_identifier' && child.type !== 'identifier') {
+        if (!child.equals(nameNode) && !child.equals(body ?? node)) {
           walkTypeScriptRefsOnly(child, addRef);
         }
       }
@@ -344,7 +344,7 @@ function walkTypeScript(
           : ctor.text;
       addRef(refName, ctor, true);
     }
-  } else if (t === 'type_identifier') {
+  } else if (t === 'type_identifier' && isTypeReference(node)) {
     addRef(node.text, node);
   } else if (t === 'jsx_opening_element' || t === 'jsx_self_closing_element') {
     const tag = node.childForFieldName('name');
@@ -381,7 +381,7 @@ function walkTypeScriptRefsOnly(
           : ctor.text;
       addRef(refName, ctor, true);
     }
-  } else if (t === 'type_identifier') {
+  } else if (t === 'type_identifier' && isTypeReference(node)) {
     addRef(node.text, node);
   } else if (t === 'jsx_opening_element' || t === 'jsx_self_closing_element') {
     const tag = node.childForFieldName('name');
@@ -811,16 +811,22 @@ export function extractMarkdown(source: string): ExtractedFileAst {
   const lines = source.replace(/\r\n/g, '\n').split('\n');
   const symbols: SymbolInput[] = [];
   const stack: Array<{ level: number; sym: SymbolInput }> = [];
-  let inFence = false;
+  let fence: string | undefined;
 
   for (let i = 0; i < lines.length; i += 1) {
     const lineNo = i + 1;
     const trimmed = lines[i].trim();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-      inFence = !inFence;
+    const marker = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && /^[ \t]*$/.test(marker[2])) {
+        fence = undefined;
+      }
       continue;
     }
-    if (inFence) continue;
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+      continue;
+    }
 
     const match = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*$/);
     if (!match) continue;

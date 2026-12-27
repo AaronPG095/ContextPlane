@@ -219,6 +219,12 @@ function collectExports(root: Node, bindings: Scope): TypeScriptExports {
   return { named, stars, imports: extractModuleImports(root) };
 }
 
+export function isTypeReference(node: Node): boolean {
+  const parent = node.parent;
+  return parent?.type !== 'nested_type_identifier' && parent?.type !== 'infer_type' &&
+    (parent?.type === 'generic_type' || !parent?.childForFieldName('name')?.equals(node));
+}
+
 function referenceSite(node: Node): { site: Node; space: Space; call?: boolean } | undefined {
   let site: Node | null;
   switch (node.type) {
@@ -234,9 +240,7 @@ function referenceSite(node: Node): { site: Node; space: Space; call?: boolean }
     case 'extends_clause': site = field(node, 'value'); break;
     case 'type_query': site = node.firstNamedChild; break;
     case 'type_identifier':
-      if (node.parent?.type === 'nested_type_identifier' || node.parent?.type === 'infer_type') return;
-      if (node.parent && field(node.parent, 'name')?.equals(node) &&
-          node.parent.type !== 'generic_type') return;
+      if (!isTypeReference(node)) return;
       return { site: node, space: 'type' };
     case 'nested_type_identifier': return { site: node, space: 'type' };
     default: return;

@@ -38,6 +38,15 @@ describe('TypeScript declaration references', () => {
   const refs = (file: string, symbol: string) => store.findReferences(symbol, 100, file)
     .map((ref) => `${ref.rel_path}:L${ref.line_no}`);
 
+  it('keeps alias targets visible to both name and declaration queries', async () => {
+    write({ 'customer.ts': 'export interface Customer {}',
+      'alias.ts': "import type { Customer } from './customer';\nexport type Alias = Customer;" });
+    await indexWorkspace(store, root);
+    expect(store.findReferences('Customer')).toMatchObject([{ rel_path: 'alias.ts', line_no: 2 }]);
+    expect(refs('customer.ts', 'Customer')).toEqual(['alias.ts:L2']);
+    expect(store.findReferences('Alias')).toEqual([]);
+  });
+
   it('recovers static sites across colliding exports, aliases, barrels and lexical scopes', async () => {
     const files = {
       'a.ts': [

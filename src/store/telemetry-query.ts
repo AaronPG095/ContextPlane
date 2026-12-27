@@ -55,6 +55,7 @@ type EventTotals = {
   returned_chars: number;
   baseline_tokens: number;
   returned_tokens: number;
+  calibrated_values: number;
   avg_duration_ms: number;
 };
 
@@ -97,6 +98,7 @@ export class TelemetryQuery {
         SUM(tool = 'run_compact') AS runs, SUM(measurement = 'legacy_mixed') AS legacy_calls,
         SUM(baseline_chars) AS baseline_chars, SUM(returned_chars) AS returned_chars,
         SUM(${tokens('baseline')}) AS baseline_tokens, SUM(${tokens('returned')}) AS returned_tokens,
+        ${calibrated ? 'SUM((baseline_tokens IS NOT NULL) + (returned_tokens IS NOT NULL))' : '0'} AS calibrated_values,
         AVG(duration_ms) AS avg_duration_ms
       FROM tool_events WHERE ${where}
       GROUP BY ${grouping} ORDER BY calls DESC, ${grouping}

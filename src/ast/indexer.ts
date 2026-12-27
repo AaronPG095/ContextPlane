@@ -30,46 +30,55 @@ export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
 
 interface GitignoreRule {
   dirOnly: boolean;
+  negated: boolean;
   regex: RegExp;
 }
 
 function compileGitignore(rootDir: string): GitignoreRule[] {
   const giPath = join(rootDir, '.gitignore');
   if (!existsSync(giPath)) return [];
-  const raw = readFileSync(giPath, 'utf8');
   const rules: GitignoreRule[] = [];
-
-  for (const rawLine of raw.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('!')) continue;
-    const dirOnly = trimmed.endsWith('/');
-    let pat = dirOnly ? trimmed.slice(0, -1) : trimmed;
-    const anchored = pat.startsWith('/');
-    if (anchored) pat = pat.slice(1);
-
-    const escaped = pat
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*\*/g, '.*')
-      .replace(/\*/g, '[^/]*');
-
-    const regex = anchored
-      ? new RegExp(`^${escaped}(?:/.*)?$`)
-      : new RegExp(`(?:^|/)${escaped}(?:/.*)?$`);
-
-    rules.push({ dirOnly, regex });
+  for (const rawLine of readFileSync(giPath, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.replace(/(?<!\\) +$/, '');
+    if (!line || line.startsWith('#')) continue;
+    const negated = line.startsWith('!');
+    const dirOnly = line.endsWith('/');
+    const pattern = line.slice(negated ? 1 : 0, dirOnly ? -1 : undefined);
+    if (!pattern) continue;
+    const anchored = pattern.includes('/');
+    const parts = pattern.replace(/^\//, '').split('/');
+    let glob = '';
+    for (const [index, part] of parts.entries()) {
+      if (part === '**' && index < parts.length - 1) {
+        glob += '(?:[^/]+/)*';
+        continue;
+      }
+      if (part === '**' && index > 0) {
+        glob += '.+';
+        continue;
+      }
+      glob += part.replace(/\\.|[*]+|\?|[.+^${}()|[\]\\]/g, token => {
+        if (token[0] === '*') return '[^/]*';
+        if (token === '?') return '[^/]';
+        return token.replace(/^\\(.)$/, '$1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      });
+      if (index < parts.length - 1) glob += '/';
+    }
+    rules.push({ dirOnly, negated, regex: new RegExp((anchored ? '^' : '(?:^|/)') + glob + '$') });
   }
   return rules;
 }
 
 function isIgnored(relPath: string, isDir: boolean, rules: GitignoreRule[]): boolean {
-  for (const r of rules) {
-    if (r.dirOnly && !isDir) continue;
-    if (r.regex.test(relPath)) return true;
+  let ignored = false;
+  for (const rule of rules) {
+    if ((!rule.dirOnly || isDir) && rule.regex.test(relPath)) ignored = !rule.negated;
   }
-  return false;
+  return ignored;
 }
 
 interface SourcePath {
+  fullPath: string;
   relPath: string;
   lang: SupportedLang;
 }
@@ -84,7 +93,7 @@ function* walkSources(rootDir: string, dir: string, rules: GitignoreRule[]): Gen
       }
     } else if (entry.isFile() && !isIgnored(relPath, false, rules)) {
       const lang = detectLanguage(entry.name);
-      if (lang) yield { relPath, lang };
+      if (lang) yield { fullPath, relPath, lang };
     }
   }
 }
@@ -136,7 +145,7 @@ export async function indexWatchedPath(
       }
     }
     const lang = info.isFile() ? detectLanguage(file) : undefined;
-    const paths = isDir ? walkSources(rootDir, current, rules) : lang ? [{ relPath: file, lang }] : [];
+    const paths = isDir ? walkSources(rootDir, current, rules) : lang ? [{ fullPath: current, relPath: file, lang }] : [];
     await refreshIndex(store, rootDir, paths, true, file, parsers);
   }
 }
@@ -168,8 +177,8 @@ export async function indexFile(store: SymbolStore, rootDir: string, relPath: st
   if (!lang || rootedPath !== file || rootedPath.startsWith('../') || !store.getFileMeta(file)) {
     throw new Error(`Cannot refresh "${file}".`);
   }
-  checkedSourcePath(rootDir, file);
-  await refreshIndex(store, rootDir, [{ relPath: file, lang }], false);
+  const fullPath = checkedSourcePath(rootDir, file);
+  await refreshIndex(store, rootDir, [{ fullPath, relPath: file, lang }], false);
 }
 
 async function refreshIndex(
@@ -201,9 +210,12 @@ async function refreshIndex(
   };
 
   try {
-    for (const { relPath, lang } of paths) {
+    for (const { fullPath, relPath, lang } of paths) {
+      if (seenPaths.has(relPath) || resolve(rootDir, relPath) !== resolve(fullPath) ||
+          normalizeRelPath(relative(rootDir, fullPath)) !== relPath || relPath.startsWith('../')) {
+        throw new Error('Ambiguous or non-contained source path: ' + relPath);
+      }
       seenPaths.add(relPath);
-      const fullPath = join(rootDir, relPath);
       const stat = statSync(fullPath, { bigint: true });
       const mtimeMs = Number(stat.mtimeMs);
       const statKey = [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');

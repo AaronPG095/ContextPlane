@@ -5,7 +5,7 @@ import { budgetRows } from './response-budget.js';
 export interface SessionStateSummary {
   hash: string;
   indexedFiles: string[];
-  recentArtifacts: Array<{ id: number; command: string; exitCode: number }>;
+  recentArtifacts: Array<{ id: string; command: string; exitCode: number }>;
   markdown: string;
 }
 
@@ -15,8 +15,8 @@ export function buildSessionState(db: DatabaseSync, maxFiles = 15, maxArtifacts 
   ).all(maxFiles) as Array<{ rel_path: string }>).map((r) => r.rel_path);
 
   const artifacts = db.prepare(
-    'SELECT id, command, exit_code AS exitCode FROM artifacts ORDER BY id DESC LIMIT ?',
-  ).all(maxArtifacts) as Array<{ id: number; command: string; exitCode: number }>;
+    'SELECT id, command, exit_code AS exitCode FROM artifacts ORDER BY created_at DESC, rowid DESC LIMIT ?',
+  ).all(maxArtifacts) as Array<{ id: string; command: string; exitCode: number }>;
 
   const rows: string[] = ['# Working-Set State', '', '## Indexed Files'];
   if (files.length === 0) rows.push('- (none)');

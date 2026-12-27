@@ -10,7 +10,7 @@ import { normalizeRelPath, SymbolStore } from './symbols.js';
 
 const DEBOUNCE_MS = 10;
 const port = parentPort!;
-const { rootDir, dbPath } = workerData as { rootDir: string; dbPath: string };
+const { rootDir, dbPath, incrementalIndexing } = workerData as { rootDir: string; dbPath: string; incrementalIndexing: boolean };
 const db = openDatabase(dbPath);
 const store = new SymbolStore(db);
 if (workerData.notifyChanges) {
@@ -38,7 +38,7 @@ function refresh(path: string, verifyCasing = true): Promise<unknown> {
   }
   return path && !affectsModuleIndex(path)
     ? indexWatchedPath(store, rootDir, path, parsers, verifyCasing)
-    : indexWorkspace(store, rootDir, parsers);
+    : indexWorkspace(store, rootDir, parsers, undefined, incrementalIndexing);
 }
 
 function affectsModuleIndex(path: string): boolean {
