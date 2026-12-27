@@ -6,6 +6,11 @@ export function sha256(value: string | Buffer): string {
 }
 
 /** Map Tree-sitter's UTF-16 offsets in the LF-normalized input back to the original source. */
+export function editableSymbolSpan(source: string, symbol: SymbolRecord & { span_source: string }) {
+  if (symbol.span_source !== 'ast') return;
+  return symbolSpan(source, symbol);
+}
+
 export function symbolSpan(source: string, symbol: SymbolRecord): { start: number; end: number } | undefined {
   const { ts_start_offset: startOffset, ts_end_offset: endOffset } = symbol;
   if (startOffset == null || endOffset == null || startOffset < 0 || endOffset <= startOffset) return;

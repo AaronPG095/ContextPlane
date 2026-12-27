@@ -5,7 +5,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { indexFile } from '../ast/indexer.js';
-import { sha256, symbolSpan } from '../ast/symbol-span.js';
+import { sha256, editableSymbolSpan } from '../ast/symbol-span.js';
 import { AST_INDEX_VERSION, normalizeRelPath, type FileRecord, type SymbolStore } from '../store/symbols.js';
 
 export interface EditSymbolInput {
@@ -101,9 +101,9 @@ async function applyEdits(
       }
       const source = edit.raw.toString('utf8');
       if (!Buffer.from(source).equals(edit.raw)) throw new Error('Cannot edit a file with invalid UTF-8.');
-      const symbol = store.findSymbolInFile(edit.file, edit.input.symbol);
+      const symbol = store.findSymbolInFile(edit.file, edit.input.symbol, true);
       if (!symbol) throw new Error(`Symbol "${edit.input.symbol}" not found in "${edit.file}".`);
-      const span = symbolSpan(source, symbol);
+      const span = editableSymbolSpan(source, symbol);
       if (!span) throw new Error(`Symbol "${edit.input.symbol}" has no editable AST span.`);
       if (sha256(source.slice(span.start, span.end)) !== edit.input.expectedHash) {
         throw new Error('Symbol hash mismatch. Read the symbol again before editing.');
@@ -227,9 +227,9 @@ async function applyEdit(store: SymbolStore, input: EditSymbolInput, refreshFile
     }
     const source = raw.toString('utf8');
     if (!Buffer.from(source).equals(raw)) throw new Error('Cannot edit a file with invalid UTF-8.');
-    const symbol = store.findSymbolInFile(file, input.symbol);
+    const symbol = store.findSymbolInFile(file, input.symbol, true);
     if (!symbol) throw new Error(`Symbol "${input.symbol}" not found in "${file}".`);
-    const span = symbolSpan(source, symbol);
+    const span = editableSymbolSpan(source, symbol);
     if (!span) throw new Error(`Symbol "${input.symbol}" has no editable AST span.`);
     if (sha256(source.slice(span.start, span.end)) !== input.expectedHash) {
       throw new Error('Symbol hash mismatch. Read the symbol again before editing.');

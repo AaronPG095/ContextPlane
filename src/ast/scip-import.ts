@@ -175,6 +175,8 @@ function prepareFacts({ path, lang, hash, mtime, lines, occurrences, symbols }: 
     }
     if (definitions.has(id)) continue;
     const info = symbols.get(id);
+    // Both compiler ranges are navigation hints. Only an independently matched AST
+    // declaration can authorize edits (scip_symbols.added = 0).
     const extent = occurrence.enclosing ?? occurrence;
     const kind = typeof info?.kind === 'string' ? info.kind.toLowerCase() : kinds[info?.kind ?? 0];
     definitions.set(id, {

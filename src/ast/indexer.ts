@@ -141,6 +141,25 @@ export async function indexWatchedPath(
   }
 }
 
+export function checkedSourcePath(rootDir: string, relPath: string): string {
+  const file = normalizeRelPath(relPath);
+  const path = resolve(rootDir, file);
+  const invalid = () => new Error(`Expected a regular workspace file without symlinks: "${file}".`);
+  if (!file || normalizeRelPath(relative(rootDir, path)) !== file || file === '..' || file.startsWith('../')) {
+    throw invalid();
+  }
+  let current = rootDir;
+  for (const component of file.split('/')) {
+    current = join(current, component);
+    if (lstatSync(current).isSymbolicLink()) throw invalid();
+  }
+  if (!lstatSync(path).isFile() ||
+      normalizeRelPath(relative(realpathSync.native(rootDir), realpathSync.native(path))) !== file) {
+    throw invalid();
+  }
+  return path;
+}
+
 /** Refresh one previously indexed file without pruning or scanning its neighbors. */
 export async function indexFile(store: SymbolStore, rootDir: string, relPath: string): Promise<void> {
   const file = normalizeRelPath(relPath);
@@ -149,11 +168,7 @@ export async function indexFile(store: SymbolStore, rootDir: string, relPath: st
   if (!lang || rootedPath !== file || rootedPath.startsWith('../') || !store.getFileMeta(file)) {
     throw new Error(`Cannot refresh "${file}".`);
   }
-  let current = rootDir;
-  for (const component of file.split('/')) {
-    current = join(current, component);
-    if (lstatSync(current).isSymbolicLink()) throw new Error(`Cannot refresh symlink "${file}".`);
-  }
+  checkedSourcePath(rootDir, file);
   await refreshIndex(store, rootDir, [{ relPath: file, lang }], false);
 }
 

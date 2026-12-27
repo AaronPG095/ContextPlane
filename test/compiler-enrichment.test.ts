@@ -8,6 +8,8 @@ import { indexWorkspace } from '../src/ast/indexer.js';
 import { readScipIndex } from '../src/ast/scip-import.js';
 import { decodeScip } from '../src/ast/scip-protobuf.js';
 import { openDatabase } from '../src/store/db.js';
+import { editSymbol, editSymbols } from '../src/tools/edit-symbol.js';
+import { readSymbol } from '../src/tools/read-symbol.js';
 import { SymbolStore } from '../src/store/symbols.js';
 
 const cli = fileURLToPath(new URL('../dist/src/cli.js', import.meta.url));
@@ -74,6 +76,12 @@ describe('compiler enrichment', () => {
       expect(store.findSymbolInFile('sample.unknown', 'perform')).toMatchObject({
         kind: 'function', signature: 'function perform()', ts_start_offset: 2,
       });
+      const input = { rootDir: root, file: 'sample.unknown', symbol: 'perform' };
+      const expectedHash = readSymbol(store, input).hash;
+      const change = { ...input, expectedHash, replacement: 'changed' };
+      await expect(editSymbol(store, change)).rejects.toThrow(/editable AST span/);
+      await expect(editSymbols(store, [change])).rejects.toThrow(/editable AST span/);
+      expect(readFileSync(join(root, input.file), 'utf8')).toBe('\u{1F680}perform');
       await indexWorkspace(store, root);
       expect(store.getFileSymbols('sample.unknown')).toHaveLength(1);
       writeFileSync(join(root, 'sample.unknown'), 'modified');
@@ -106,6 +114,7 @@ describe('compiler enrichment', () => {
     const db = openDatabase(dbPath);
     try {
       const store = new SymbolStore(db);
+      expect(store.findSymbolInFile('api.ts', 'perform')?.span_source).toBe('ast');
       expect(store.findReferences('perform', 10, 'api.ts')).toHaveLength(1);
       expect(store.findReferences('Contract.perform', 10, 'api.ts')).toEqual([
         { rel_path: 'main.ts', symbol_name: 'perform', line_no: 1, col_no: 43,

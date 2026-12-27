@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
-import { getCacheDir, getDefaultDbPath } from './db.js';
+import { pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { CACHE_APPLICATION_ID, getCacheDir, getDefaultDbPath } from './db.js';
 
 const EVENT_RULE = "CASE WHEN tool = 'run_compact' THEN target ELSE rule END";
 
@@ -14,6 +15,29 @@ export function listCacheDbPaths(cacheDir: string = getCacheDir()): string[] {
     .filter((entry) => entry.isFile() && entry.name.endsWith('.db'))
     .map((entry) => join(cacheDir, entry.name))
     .sort();
+}
+
+/** Inspect existing databases without running schema setup or migrations. */
+export function hasSidecars(path: string): boolean {
+  return ['-wal', '-shm', '-journal'].some(suffix => existsSync(path + suffix));
+}
+
+export function openTelemetryCandidate(path: string, allowLegacy = false): DatabaseSync | undefined {
+  // A normal read-only WAL connection can create sidecars even on a closed DB.
+  const source = hasSidecars(path) ? path : pathToFileURL(path).href + '?immutable=1';
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    const id = db.prepare('PRAGMA application_id').get()?.application_id;
+    if (id === CACHE_APPLICATION_ID) return db;
+    if (allowLegacy && id === 0 && db.prepare(`
+      SELECT count(*) AS count FROM sqlite_schema WHERE type = 'table'
+        AND name IN ('meta', 'tool_events', 'artifacts', 'symbols', 'files')
+    `).get()?.count === 5) return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  db.close();
 }
 
 export function telemetryDbPaths(root: string, dbPath: string | undefined, scope: 'workspace' | 'cache' | 'both'): string[] {

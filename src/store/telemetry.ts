@@ -4,8 +4,8 @@ import path, { basename, win32 } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { estimateTokens } from '../budget/estimator.js';
 import { selectRule } from '../compress/registry.js';
-import { getCacheDir, openDatabase } from './db.js';
-import { listCacheDbPaths, TelemetryQuery } from './telemetry-query.js';
+import { getCacheDir } from './db.js';
+import { hasSidecars, listCacheDbPaths, openTelemetryCandidate, TelemetryQuery } from './telemetry-query.js';
 
 export { listCacheDbPaths } from './telemetry-query.js';
 
@@ -320,7 +320,13 @@ export function aggregateStats(
 
   for (const dbPath of dbPaths) {
     if (!existsSync(dbPath)) continue;
-    const db = openDatabase(dbPath);
+    let db;
+    try {
+      db = openTelemetryCandidate(dbPath, true);
+    } catch {
+      continue;
+    }
+    if (!db) continue;
     try {
       const store = new TelemetryStore(db);
       repos.push(store.getSummary(dbPath, options));
@@ -478,53 +484,39 @@ export interface PruneResult {
   kept: number;
 }
 
-/**
- * Removes stale/orphaned `.db` files (and `-wal`/`-shm` sidecars) from `cacheDir`
- * when their recorded `root_dir` no longer exists on disk or when they have
- * neither recorded `tool_events` nor `artifacts`.
- */
+function isDisposableCache(path: string): boolean {
+  const db = openTelemetryCandidate(path);
+  if (!db) return false;
+  try {
+    db.exec('BEGIN');
+    const root = new TelemetryStore(db).getMeta('root_dir');
+    if (root && existsSync(root)) return false;
+    const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all();
+    const protectedTables = ['files', 'symbols', 'evidence_receipts', 'federation_working_sets'];
+    if (!root) protectedTables.push('tool_events', 'artifacts');
+    return !protectedTables.some(name => tables.some(table => table.name === name) &&
+      db.prepare(`SELECT 1 FROM ${name} LIMIT 1`).get());
+  } finally {
+    db.close();
+  }
+}
+
 export function pruneStaleCacheDbs(cacheDir: string = getCacheDir()): PruneResult {
+  const paths = listCacheDbPaths(cacheDir);
   let removed = 0;
-  let kept = 0;
-
-  for (const dbPath of listCacheDbPaths(cacheDir)) {
-    let shouldRemove = false;
-    const db = openDatabase(dbPath);
+  for (const path of paths) {
     try {
-      const store = new TelemetryStore(db);
-      const rootDir = store.getMeta('root_dir');
-      const events = (
-        db.prepare('SELECT COUNT(*) AS cnt FROM tool_events').get() as { cnt: number }
-      ).cnt;
-      const artifacts = (
-        db.prepare('SELECT COUNT(*) AS cnt FROM artifacts').get() as { cnt: number }
-      ).cnt;
-
-      if (rootDir && !existsSync(rootDir)) {
-        shouldRemove = true;
-      } else if (!rootDir && events === 0 && artifacts === 0) {
-        shouldRemove = true;
-      }
-    } finally {
-      db.close();
-    }
-
-    if (shouldRemove) {
-      try {
-        rmSync(dbPath, { force: true });
-        rmSync(`${dbPath}-wal`, { force: true });
-        rmSync(`${dbPath}-shm`, { force: true });
-        removed += 1;
-      } catch {
-        // Skip DBs currently locked by a live MCP server process (EBUSY/EPERM on Windows).
-        kept += 1;
-      }
-    } else {
-      kept += 1;
+      if (hasSidecars(path) || !isDisposableCache(path)) continue;
+      // SQLite manages its own sidecars. A live WAL connection can be idle
+      // between transactions, so keep the entire database while they exist.
+      if (hasSidecars(path)) continue;
+      rmSync(path);
+      removed++;
+    } catch {
+      // Preserve inaccessible, corrupt or locked candidates.
     }
   }
-
-  return { removed, kept };
+  return { removed, kept: paths.length - removed };
 }
 
 /**
