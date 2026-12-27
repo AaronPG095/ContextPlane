@@ -113,6 +113,12 @@ describe('batch_query read-only navigation pipeline', () => {
       const args = { artifact_id: artifact.id, query: 'needle' };
       const page = await runBatchQuery({ ...deps, budget: new SessionBudgetTracker(300) },
         { steps: [{ tool: 'fetch_chunk', args }] });
+      const events = workspace.db.prepare(`SELECT tool, returned_chars, returned_tokens FROM tool_events
+        WHERE session_id = 'continued' ORDER BY id`).all();
+      expect(events).toEqual([adaptive, next, page].map((text, index) => ({
+        tool: index === 0 ? 'adaptive_navigation' : 'batch_query',
+        returned_chars: text.length, returned_tokens: countExactTokens(text),
+      })));
       const fetchCursor = page.match(/continue fetch_chunk with cursor="([^"]+)"/)?.[1];
       expect(fetchCursor).toBeDefined();
       expect(countExactTokens(page)).toBeLessThanOrEqual(300);

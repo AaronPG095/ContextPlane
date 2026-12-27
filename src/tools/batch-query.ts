@@ -3,7 +3,8 @@ import type { ArtifactStore } from '../store/artifacts.js';
 import type { SymbolStore } from '../store/symbols.js';
 import type { TelemetryStore } from '../store/telemetry.js';
 import { findReferences } from './find-references.js';
-import { measuredFetchChunk } from './measured-artifacts.js';
+import { fetchChunk, formatFetchHeader } from './fetch-chunk.js';
+import { recordToolEvent } from './measured-artifacts.js';
 import { readSymbolsWithRefresh } from './read-symbol.js';
 import { repoMap } from './repo-map.js';
 import { RESPONSE_CHAR_BUDGET, SessionBudgetTracker } from './response-budget.js';
@@ -98,8 +99,21 @@ export interface BatchQueryDeps {
 export async function runBatchQuery(
   deps: BatchQueryDeps,
   input: BatchQueryInput,
-  navigation?: NavigationPlan,
 ): Promise<string> {
+  return measureDelivery(deps, 'batch_query', () => renderBatch(deps, input));
+}
+
+async function measureDelivery(deps: BatchQueryDeps, tool: 'batch_query' | 'adaptive_navigation', render: () => Promise<string>): Promise<string> {
+  const started = Date.now();
+  const text = await render();
+  recordToolEvent(deps.telemetryStore, deps.sessionId, {
+    tool, target: deps.rootDir, baselineText: text, baselineChars: text.length,
+    returnedText: text, returnedChars: text.length, durationMs: Date.now() - started,
+  });
+  return text;
+}
+
+async function renderBatch(deps: BatchQueryDeps, input: BatchQueryInput, navigation?: NavigationPlan): Promise<string> {
   const sections: string[] = navigation
     ? [`Strategy: ${navigation.strategy}\nFallback: ${navigation.fallbackCondition}`]
     : [];
@@ -167,16 +181,9 @@ export async function runBatchQuery(
           break;
         }
         case 'fetch_chunk': {
-          output = measuredFetchChunk(
-            {
-              artifactStore: deps.artifactStore,
-              telemetryStore: deps.telemetryStore,
-              sessionId: deps.sessionId,
-            },
-            step.args,
-            'mcp',
-            { maxChars, maxTokens: cap - countExactTokens(heading) },
-          );
+          const result = fetchChunk(deps.artifactStore, step.args, undefined,
+            { maxChars, maxTokens: cap - countExactTokens(heading) });
+          output = formatFetchHeader(result) + result.content;
           break;
         }
       }
@@ -208,10 +215,12 @@ export async function runBatchQuery(
 }
 
 export async function runAdaptiveNavigation(deps: BatchQueryDeps, input: NavigationInput): Promise<string> {
-  const limit = Math.min(input.remaining_tokens, deps.budget.available);
-  const plan = selectNavigationStrategy({ ...input, remaining_tokens: limit });
-  if (!plan.steps.length) return '';
-  const budget = new SessionBudgetTracker(limit, limit);
-  const output = await runBatchQuery({ ...deps, budget }, { steps: plan.steps }, plan);
-  return deps.budget.deliver(output, '[Navigation truncated; refine before proceeding.]');
+  return measureDelivery(deps, 'adaptive_navigation', async () => {
+    const limit = Math.min(input.remaining_tokens, deps.budget.available);
+    const plan = selectNavigationStrategy({ ...input, remaining_tokens: limit });
+    if (!plan.steps.length) return '';
+    const budget = new SessionBudgetTracker(limit, limit);
+    const output = await renderBatch({ ...deps, budget }, { steps: plan.steps }, plan);
+    return deps.budget.deliver(output, '[Navigation truncated; refine before proceeding.]');
+  });
 }

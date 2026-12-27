@@ -1,4 +1,4 @@
-import { countTelemetryTokens } from '../budget/token-counter.js';
+import { countExactTokens, countTelemetryTokens } from '../budget/token-counter.js';
 import { existsSync, rmSync } from 'node:fs';
 import path, { basename, win32 } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -17,7 +17,9 @@ export type ToolName =
   | 'read_symbol'
   | 'edit_symbol'
   | 'edit_symbols'
-  | 'find_references';
+  | 'find_references'
+  | 'batch_query'
+  | 'adaptive_navigation';
 
 export interface RecordToolEventInput {
   tool: ToolName;
@@ -199,7 +201,9 @@ export class TelemetryStore {
   recordEvent(input: RecordToolEventInput): void {
     const returnedChars = Math.max(0, Math.round(input.returnedChars));
     const baselineChars = Math.max(0, Math.round(input.baselineChars));
-    const returnedTokens = input.returnedText === undefined ? null : countTelemetryTokens(input.returnedText);
+    const countReturned = input.tool === 'batch_query' || input.tool === 'adaptive_navigation'
+      ? countExactTokens : countTelemetryTokens;
+    const returnedTokens = input.returnedText === undefined ? null : countReturned(input.returnedText);
     const baselineTokens = input.baselineText === undefined ? null :
       input.baselineText === input.returnedText && baselineChars === returnedChars
         ? returnedTokens : countTelemetryTokens(input.baselineText, baselineChars);

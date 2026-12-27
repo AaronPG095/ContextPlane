@@ -7,7 +7,7 @@ import { ArtifactStore } from '../store/artifacts.js';
 import { getDefaultDbPath, openDatabase } from '../store/db.js';
 import { fetchChunk, formatFetchHeader } from '../tools/fetch-chunk.js';
 import { RESPONSE_CHAR_BUDGET, safeFragmentEnd } from '../tools/response-budget.js';
-import { FETCH_TOOL_NAME, fetchArguments, fetchTool, gatewayTool, upstreamCallParams } from './tool-schemas.js';
+import { collapseToolSchemas, resolveCollapsedCall, type CollapsedToolRegistry, FETCH_TOOL_NAME, fetchArguments, fetchTool, gatewayTool, upstreamCallParams } from './tool-schemas.js';
 
 interface ProxyOptions {
   command: string;
@@ -15,6 +15,7 @@ interface ProxyOptions {
   rootDir: string;
   dbPath?: string;
   shrinkSchemas?: boolean;
+  collapseTools?: boolean;
 }
 
 type PendingToolRequest =
@@ -41,6 +42,7 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
     ),
   });
   const downstream = new StdioServerTransport();
+  let registry: CollapsedToolRegistry | undefined;
   const pending = new Map<RequestId, PendingToolRequest>();
   const ownedArtifacts = new Set<string>();
   let stopping = false;
@@ -96,6 +98,7 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
       if (message.method === 'tools/list') {
         pending.set(message.id, { method: 'tools/list', firstPage: message.params?.cursor === undefined });
       } else if (message.method === 'tools/call') {
+        const id = message.id;
         const call = upstreamCallParams(message.params);
         if (call?.name === FETCH_TOOL_NAME) {
           try {
@@ -108,13 +111,34 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
             send(downstream, { jsonrpc: '2.0', id: message.id, result: textResult(formatFetchHeader(result) + result.content) });
           } catch (error) {
             send(downstream, {
-              jsonrpc: '2.0', id: message.id, error: { code: ErrorCode.InvalidParams, message: errorText(error) },
+              jsonrpc: '2.0', id, error: { code: ErrorCode.InvalidParams, message: errorText(error) },
             });
           }
           return;
         }
+        if (call && registry?.routes.has(call.name)) {
+          try {
+            const { verb, args } = call.arguments ?? {};
+            if (typeof verb !== 'string' || (args !== undefined &&
+                (typeof args !== 'object' || args === null || Array.isArray(args)))) {
+              throw new Error('Expected a verb and optional argument object.');
+            }
+            const route = resolveCollapsedCall(registry, call.name, verb, args as Record<string, unknown> | undefined);
+            if ('help' in route) {
+              send(downstream, { jsonrpc: '2.0', id, result: textResult(route.help.join(', ')) });
+              return;
+            }
+            call.upstreamName = upstreamCallParams({ name: route.toolName })!.upstreamName;
+            message = { ...message, params: { ...message.params, arguments: route.args } };
+          } catch (error) {
+            send(downstream, {
+              jsonrpc: '2.0', id, error: { code: ErrorCode.InvalidParams, message: errorText(error) },
+            });
+            return;
+          }
+        }
         if (call) {
-          pending.set(message.id, { method: 'tools/call', name: call.upstreamName, startedAt: Date.now() });
+          pending.set(id, { method: 'tools/call', name: call.upstreamName, startedAt: Date.now() });
           if (call.name !== call.upstreamName) {
             message = { ...message, params: { ...message.params, name: call.upstreamName } };
           }
@@ -137,7 +161,12 @@ export async function runMcpProxy(options: ProxyOptions): Promise<void> {
           if (request.method === 'tools/list') {
             const list = ListToolsResultSchema.safeParse(message.result);
             if (list.success) {
-              const tools = list.data.tools.map((tool) => gatewayTool(tool, shrinkSchemas));
+              let tools = list.data.tools.map((tool) => gatewayTool(tool, shrinkSchemas));
+              if (request.firstPage) {
+                registry = options.collapseTools && list.data.nextCursor === undefined
+                  ? collapseToolSchemas(tools) : undefined;
+                if (registry) tools = registry.tools;
+              }
               if (request.firstPage) tools.push(fetchTool);
               message = { ...message, result: { ...message.result, tools } };
             }

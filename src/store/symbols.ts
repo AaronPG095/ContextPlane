@@ -14,7 +14,7 @@ import { QueryMemoCache } from './query-memo.js';
 import { batchMemoryTags, historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
 
 const STATIC_BINDING_INDEX_VERSION = 4;
-export const AST_INDEX_VERSION = 9;
+export const AST_INDEX_VERSION = 10;
 
 export interface FileRecord {
   id: number;
@@ -161,7 +161,7 @@ interface RepoMapGraph {
  * Normalizes a relative file path to forward slashes without leading `./`.
  */
 export function normalizeRelPath(p: string): string {
-  const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+  const norm = (process.platform === 'win32' ? p.replace(/\\/g, '/') : p).replace(/^\.\//, '').replace(/\/+$/, '');
   return norm === '.' ? '' : norm;
 }
 
@@ -269,8 +269,8 @@ export class SymbolStore {
           UPDATE symbol_refs SET target_symbol_id = NULL WHERE id IN (SELECT ref_id FROM lsp_targets);
           DELETE FROM lsp_targets;
         `);
-        // A new module can also resolve previously unbound imports.
-        if (changed.length && files.length && !full) {
+        // Recheck surviving import edges after additions and deletions.
+        if (changed.length && !full) {
           for (const path of this.affectedFiles(changed)) affected.add(path);
         }
         const scope = full || scip ? undefined : [...affected];
@@ -281,7 +281,7 @@ export class SymbolStore {
             }
           }
         }
-        this.resolveBindings(scope);
+        this.resolveBindings(scope, affected);
         if (scip) writeScipSnapshot(this.db, scip, AST_INDEX_VERSION);
         this.finishSnapshot(generation, undefined, scope);
       } else if (mtimes.length || changes.history) {
@@ -453,7 +453,7 @@ export class SymbolStore {
     }
   }
 
-  private resolveBindings(scope?: string[]): void {
+  private resolveBindings(scope?: string[], affected?: Set<string>): void {
     // Keep the original SQLite column names so existing TypeScript snapshots remain readable.
     const files = this.db.prepare('SELECT id, rel_path, lang, ts_exports FROM files').all() as Array<{
       id: number; rel_path: string; lang: string; ts_exports: string | null;
@@ -503,7 +503,10 @@ export class SymbolStore {
     const update = this.db.prepare('UPDATE symbol_refs SET target_symbol_id = ? WHERE id = ?');
     for (const ref of refs) {
       const target = resolvers.get(ref.lang)?.(ref.rel_path, JSON.parse(ref.ts_binding) as BindingTarget) ?? null;
-      if (target !== ref.target_symbol_id) update.run(target, ref.id);
+      if (target !== ref.target_symbol_id) {
+        update.run(target, ref.id);
+        affected?.add(ref.rel_path);
+      }
     }
   }
 

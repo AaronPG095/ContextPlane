@@ -2,7 +2,8 @@ import { mkdtempSync, mkdirSync, rmSync, unlinkSync, utimesSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { indexWorkspace } from '../src/ast/indexer.js';
+import { extractMarkdown } from '../src/ast/extract.js';
+import { checkedSourcePath, indexWorkspace } from '../src/ast/indexer.js';
 import { openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
 import { findReferences } from '../src/tools/find-references.js';
@@ -27,6 +28,38 @@ describe('indexWorkspace (web-tree-sitter WASM + incremental SQLite)', () => {
     dbs.push(db);
     return { dir, store: new SymbolStore(db) };
   }
+
+  it('applies root and nested globstars, single-character wildcards and ordered negations', async () => {
+    const { dir, store } = makeWorkspace();
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, '.gitignore'), '**/generated.ts\nfile?.ts\n*.tmp.ts\n!keep.tmp.ts\n*.ts\n!keep.ts\n!file12.ts\n');
+    for (const file of ['generated.ts', 'src/generated.ts', 'file1.ts', 'file12.ts', 'keep.ts', 'src/keep.ts']) {
+      writeFileSync(join(dir, file), 'export const value = 1;');
+    }
+    await indexWorkspace(store, dir);
+    expect(store.listFilePaths()).toEqual(['file12.ts', 'keep.ts', 'src/keep.ts']);
+    writeFileSync(join(dir, '.gitignore'), '**/generated.ts\nfile?.ts\n');
+    await indexWorkspace(store, dir);
+    expect(store.listFilePaths()).toEqual(['file12.ts', 'keep.ts', 'src/keep.ts']);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps literal POSIX backslashes distinct from directory separators', async () => {
+    const { dir, store } = makeWorkspace();
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src\\item.ts'), 'export function literal() {}');
+    writeFileSync(join(dir, 'src/item.ts'), 'export function nested() {}');
+    await indexWorkspace(store, dir);
+    expect(store.findSymbolInFile('src\\item.ts', 'literal')).toBeDefined();
+    expect(store.findSymbolInFile('src/item.ts', 'nested')).toBeDefined();
+    expect(checkedSourcePath(dir, 'src\\item.ts')).toBe(join(dir, 'src\\item.ts'));
+    expect(() => checkedSourcePath(dir, '../item.ts')).toThrow();
+  });
+
+  it('requires a matching Markdown fence with sufficient length and no trailing text', () => {
+    const source = ['````ts', '```', '# hidden', '~~~~', '# hidden', '```` invalid', '# hidden',
+      '  ````` ', '# visible', '~~~~', '~~~', '# hidden', '~~~~', '# end'].join('\n');
+    expect(extractMarkdown(source).symbols.map(symbol => symbol.name)).toEqual(['visible', 'end']);
+  });
 
   it('indexes TS and C# files, respects .gitignore/default ignores, skips unchanged, and prunes deleted', async () => {
     const { dir, store } = makeWorkspace();

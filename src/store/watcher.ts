@@ -15,9 +15,9 @@ export class WorkspaceWatcher {
   private nextId = 0;
   private stopped = false;
 
-  constructor(rootDir: string, dbPath: string, invalidate?: (files: string[]) => void) {
+  constructor(rootDir: string, dbPath: string, invalidate?: (files: string[]) => void, incrementalIndexing = true) {
     this.worker = new Worker(new URL('./watcher-worker.js', import.meta.url), {
-      workerData: { rootDir, dbPath, notifyChanges: !!invalidate },
+      workerData: { rootDir, dbPath, incrementalIndexing, notifyChanges: !!invalidate },
       execArgv: process.execArgv.filter((arg, index, args) =>
         !arg.startsWith('--input-type') && args[index - 1] !== '--input-type'),
     });

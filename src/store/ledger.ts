@@ -26,7 +26,7 @@ interface ActiveArtifact {
 export interface SessionLedger {
   schemaVersion: 1;
   sessionId: string | null;
-  tokenEstimate: 'utf16_chars_div_4';
+  tokenEstimate: 'utf16_chars_div_4' | 'calibrated' | 'calibrated_with_utf16_chars_div_4_fallback';
   totals: Usage;
   byTool: Array<Usage & { tool: string }>;
   byRule: Array<Usage & { rule: string }>;
@@ -71,6 +71,7 @@ export function readSessionLedger(paths: readonly string[], requestedSessionId?:
     }
 
     const sessionId = requestedSessionId ?? latest?.session_id ?? null;
+    let calibratedValues = 0;
     const tools = new Map<string, Usage>();
     const rules = new Map<string, Usage>();
     const activeArtifacts: ActiveArtifact[] = [];
@@ -79,6 +80,7 @@ export function readSessionLedger(paths: readonly string[], requestedSessionId?:
       withTransaction(db, 'read', () => {
         const rows = query.eventTotals('session', { sessionId });
         for (const row of rows) {
+          calibratedValues += row.calibrated_values;
           const baselineTokens = row.baseline_tokens;
           const returnedTokens = row.returned_tokens;
           const usage = { calls: row.calls, baselineTokens, returnedTokens, savedTokens: baselineTokens - returnedTokens };
@@ -95,7 +97,9 @@ export function readSessionLedger(paths: readonly string[], requestedSessionId?:
     const totals = emptyUsage();
     for (const row of byTool) addUsage(totals, row);
     activeArtifacts.sort((a, b) => b.lastUsedAt - a.lastUsedAt);
-    return { schemaVersion: 1, sessionId, tokenEstimate: 'utf16_chars_div_4', totals, byTool, byRule, activeArtifacts };
+    const tokenEstimate = calibratedValues === 0 ? 'utf16_chars_div_4'
+      : calibratedValues === totals.calls * 2 ? 'calibrated' : 'calibrated_with_utf16_chars_div_4_fallback';
+    return { schemaVersion: 1, sessionId, tokenEstimate, totals, byTool, byRule, activeArtifacts };
   } finally {
     for (const { db } of sources) db.close();
   }

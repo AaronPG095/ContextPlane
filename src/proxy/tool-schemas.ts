@@ -112,8 +112,10 @@ export function collapseToolSchemas(tools: Tool[]): CollapsedToolRegistry {
   const collapsed: Tool[] = [];
   const routes = new Map<string, Map<string, string>>();
   for (const [domain, entries] of groups) {
-    if (entries.length === 1) {
-      collapsed.push(entries[0].tool);
+    const verbs = new Set(entries.map(entry => entry.verb));
+    if (entries.length === 1 || verbs.size !== entries.length || verbs.has('help') ||
+        domain === FETCH_TOOL_NAME || domain.startsWith(UPSTREAM_PREFIX)) {
+      collapsed.push(...entries.map(entry => entry.tool));
       continue;
     }
     const verbMap = new Map<string, string>();

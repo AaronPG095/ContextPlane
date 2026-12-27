@@ -1,7 +1,7 @@
 ---
 title: Plan - Fix: Era11 Phase8 AST Telemetry Integration Drift
 ticket: local://CGK:CGK-Plan-Era11-Phase8-AST-Telemetry-Integration-Drift-2026-12
-status: planned
+status: in-progress
 priority: medium
 state: 
 due: 
@@ -11,6 +11,15 @@ impact: minor
 dependsOn: 
 devTicketKey: CGK:CGK-Plan-Era11-Phase8-AST-Telemetry-Integration-Drift-2026-12
 agent: Codex
+branch: fix/v10.8-ast-telemetry-integration-drift
+worktree: Context-Gatekeeper-MCP
+startedAt: 2026-12-27
+reviewedBy: Gemini
+reviewVerdict: pass
+reviewSession: subagent-885273f1
+reviewProvenance: session-id
+baseBranch: main
+reviewFingerprint: 5a9097a7de4a20fe1b38d322e8ec7575eb6aab84fca777c3b926a138ce9adaed
 ---
 # Era11 Phase8 AST Telemetry Integration Drift
 
@@ -28,11 +37,11 @@ None
 
 ## Acceptance criteria
 
-- [ ] AC1: All 10 findings (`P1-02`, `P1-04`–`P1-07`, `P2-07`–`P2-11`) are fixed with focused regression tests covering each failure mode; version bumped to `10.8.0`; Phase 8 checked off in `docs/ROADMAP.md`; source+test typecheck, targeted Vitest tests (including 100-seq differential rebuild test), and `adw roadmap lint --strict` pass.
+- [x] AC1: All 10 findings (`P1-02`, `P1-04`–`P1-07`, `P2-07`–`P2-11`) are fixed with focused regression tests covering each failure mode; version bumped to `10.8.0`; Phase 8 checked off in `docs/ROADMAP.md`; source+test typecheck, targeted Vitest tests (including 100-seq differential rebuild test), and `adw roadmap lint --strict` pass. verified: v10.8.0 typecheck and strict roadmap lint passed. 14 targeted suites, 80 passed including 100-sequence rebuild, 1 POSIX-only test skipped on Windows.
 
 ## Steps
 
-- [ ] Fix P1-02, P1-04..07, and P2-07..11 with regression tests, bump version to 10.8.0, update roadmap, and verify (AC1)
+- [x] Fix P1-02, P1-04..07, and P2-07..11 with regression tests, bump version to 10.8.0, update roadmap, and verify (AC1) verified: v10.8.0 typecheck and strict roadmap lint passed. 14 targeted suites, 80 passed including 100-sequence rebuild, 1 POSIX-only test skipped on Windows.
 
 ## Risks
 
@@ -49,3 +58,5 @@ Aaron approved: "seed and /adw-loop with codex".
 ## Progress log
 
 <!-- One line per session/review, added with `ticket.mjs log` or `ticket.mjs review` -->
+- 2026-12-27 16:39 UTC, Codex (handoff): Done: Implemented v10.8.0 and ticked AC1 and step. Typecheck, strict roadmap lint and 14 targeted suites passed.; Next: Host shell handles independent review and Git.; Open: POSIX filename test skipped on Windows.; Tree: 27 dirty file(s)
+- 2026-12-27 16:41 UTC, Gemini (review: pass): Independent read-only review passed: P1-02, P1-04..07, P2-07..11 all verified (TS type alias refs, gitignore, deletion-only invalidation, watch incrementalIndexing, POSIX backslash paths, session-state ordering, batch telemetry, ledger provenance, markdown fences, opt-in --collapse-tools proxy); src+test typecheck, 14 targeted suites, strict roadmap lint passed [reviewer: subagent-885273f1]
