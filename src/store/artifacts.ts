@@ -81,7 +81,7 @@ function needsArtifactPreview(rawBytes: number, rawLines: number): boolean {
  * and provides fast line-range and full-text chunk retrieval.
  */
 export class ArtifactStore {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(private readonly db: DatabaseSync, private readonly onEvict?: (id: string) => void) {}
 
   readSnapshot<T>(read: () => T): T {
     return withTransaction(this.db, 'read', read);
@@ -112,7 +112,7 @@ export class ArtifactStore {
         raw_bytes, raw_chars, raw_lines, summary_bytes, summary_text, rule, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    withTransaction(this.db, 'write', () => {
+    const evicted = withTransaction(this.db, 'write', () => {
       insertArtifact.run(
         id,
         input.command,
@@ -136,10 +136,11 @@ export class ArtifactStore {
       if ('capture' in input) input.capture.dispose();
 
       if (maxArtifacts > 0) {
-        this.evictOldest(maxArtifacts);
+        return this.evictOldest(maxArtifacts);
       }
     });
 
+    for (const row of evicted ?? []) this.onEvict?.(String(row.id));
     return {
       id,
       command: input.command,
@@ -330,17 +331,17 @@ export class ArtifactStore {
     }
   }
 
-  private evictOldest(maxArtifacts: number): void {
-    this.db
+  private evictOldest(maxArtifacts: number) {
+    return this.db
       .prepare(
         `DELETE FROM artifacts
          WHERE id IN (
            SELECT id FROM artifacts
            ORDER BY created_at DESC, rowid DESC
            LIMIT -1 OFFSET ?
-         )`,
+         ) RETURNING id`,
       )
-      .run(maxArtifacts);
+      .all(maxArtifacts);
   }
 }
 

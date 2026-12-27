@@ -9,6 +9,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { expect, it } from 'vitest';
 import { countExactTokens } from '../src/budget/token-counter.js';
+import { runWorkingSet } from '../src/federation/live.js';
+import { openDatabase } from '../src/store/db.js';
 import { measureRetrievalTokens } from '../src/federation/working-sets.js';
 
 it('coordinates scoped lookup, leases and reuse across live MCP and CLI processes', async () => {
@@ -114,3 +116,21 @@ it('coordinates scoped lookup, leases and reuse across live MCP and CLI processe
     rmSync(dir, { recursive: true, force: true });
   }
 }, 60_000);
+
+it('retires expired leases on unrelated requests while preserving metadata', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const manifest = { repos: [{ id: 'app', root: process.cwd() }] };
+    const lookup = () => runWorkingSet(db, { manifest, evidenceId: 'app::file::other', action: { type: 'lease' } });
+    lookup();
+    db.exec(`
+      INSERT INTO federation_working_sets VALUES
+        ('expired', '{"lease":{"expiresAt":1}}'),
+        ('validated', '{"lease":{"expiresAt":1},"metadata":{}}');
+    `);
+    lookup();
+    expect(db.prepare('SELECT key FROM federation_working_sets').all()).toEqual([{ key: 'validated' }]);
+  } finally {
+    db.close();
+  }
+});

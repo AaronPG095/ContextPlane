@@ -40,3 +40,35 @@ test('warm sessions share a workspace and reopen its receipts after the last rel
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('eviction and unknown IDs do not reopen inactive artifact databases', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'workspace-'));
+  vi.stubEnv('CONTEXTPLANE_CACHE_DIR', dir);
+  const sessions = createWorkspaceSessions({ rootDir: dir, dbPath: ':memory:' });
+  try {
+    const first = sessions.openSession();
+    const root = join(dir, 'secondary');
+    const ctx = first.workspace.getWorkspace(root);
+    const save = () => {
+      const { id } = ctx.artifactStore.saveArtifact({
+        command: 'test', cwd: root, exitCode: 0, durationMs: 1, summaryText: '', lines: [], maxArtifacts: 1,
+      });
+      first.workspace.rememberArtifact(id, root);
+      return id;
+    };
+    const evicted = save();
+    const retained = save();
+    await first.release();
+    const next = sessions.openSession();
+    expect(next.workspace.readArtifact(retained, store => store.getArtifactSize(retained))).toBeDefined();
+    const misses = [evicted, 'unknown'];
+    for (const id of misses) {
+      expect(next.workspace.readArtifact(id, store => store)).toBe(sessions.defaultWorkspace.artifactStore);
+    }
+    await next.release();
+  } finally {
+    await sessions.close();
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

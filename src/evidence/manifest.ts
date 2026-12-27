@@ -12,6 +12,14 @@ export interface Evidence {
 export type EvidenceReceipt = Readonly<Evidence & { id: string }>;
 
 // Only receipts are session-local. The same evidence ID survives process restarts.
+export const SESSION_HISTORY_LIMIT = 256;
+
+export function retainRecent<T>(items: Map<string, T>, key: string, value: T): void {
+  items.delete(key);
+  items.set(key, value);
+  if (items.size > SESSION_HISTORY_LIMIT) items.delete(items.keys().next().value!);
+}
+
 const sessions = new Map<string, Map<string, EvidenceReceipt>>();
 
 export function canonicalize({ source, revision, startLine, endLine }: Evidence): Evidence {
@@ -44,9 +52,8 @@ export function recordEvidence(sessionId: string, evidence: Evidence, candidateI
   }
   const key = receiptKey(id, candidateId);
   const existing = manifest.get(key);
-  if (existing) return existing;
-  const receipt = Object.freeze({ ...range, id });
-  manifest.set(key, receipt);
+  const receipt = existing ?? Object.freeze({ ...range, id });
+  retainRecent(manifest, key, receipt);
   return receipt;
 }
 

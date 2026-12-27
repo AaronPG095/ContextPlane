@@ -105,3 +105,15 @@ it('links paths and symbols without Git, refreshing edited and deleted documents
   expect(read('alpha').text).not.toMatch(/ADR|lessons/);
   expect(read('beta').text).toContain('[lessons]');
 });
+
+it('batches annotations for multiple symbols from one file', async () => {
+  write('CONTEXT.md', 'a.ts#alpha');
+  await indexWorkspace(store, rootDir);
+  const prepare = vi.spyOn(db, 'prepare');
+  const content = repoMap(store, { query: 'function' }).content;
+  expect(content).toContain('alpha [context]');
+  expect(content).toContain('beta');
+  expect(content).not.toContain('beta [context]');
+  expect(prepare.mock.calls.filter(([sql]) => sql.includes('git_changes') || sql.includes('memory_links')))
+    .toHaveLength(2);
+});

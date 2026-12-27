@@ -46,9 +46,23 @@ export function runWorkingSet(db: DatabaseSync, input: unknown): unknown {
   const repo = manifest.repos.find(repo => repo.id === repoId)!;
   const key = JSON.stringify([repo.root, evidenceId]);
   return withTransaction(db, 'write', () => {
-    db.exec('CREATE TABLE IF NOT EXISTS federation_working_sets (key TEXT PRIMARY KEY, entry TEXT NOT NULL)');
-    const row = db.prepare('SELECT entry FROM federation_working_sets WHERE key = ?').get(key);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS federation_working_sets (key TEXT PRIMARY KEY, entry TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS federation_lease_expiry
+        ON federation_working_sets(json_extract(entry, '$.lease.expiresAt'))
+        WHERE json_extract(entry, '$.metadata') IS NULL;
+    `);
     const now = Date.now();
+    // Bound retirement work in each transaction. Validated metadata survives lease expiry.
+    db.prepare(`
+      DELETE FROM federation_working_sets WHERE rowid IN (
+        SELECT rowid FROM federation_working_sets
+        WHERE json_extract(entry, '$.metadata') IS NULL
+          AND json_extract(entry, '$.lease.expiresAt') <= ?
+        ORDER BY json_extract(entry, '$.lease.expiresAt') LIMIT 64
+      )
+    `).run(now);
+    const row = db.prepare('SELECT entry FROM federation_working_sets WHERE key = ?').get(key);
     const entry: WorkingSetEntry | undefined = row ? JSON.parse(String(row.entry)) : undefined;
     const store = new CoordinatedWorkingSet(() => now, entry);
     let result: unknown;

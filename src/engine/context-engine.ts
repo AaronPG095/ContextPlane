@@ -3,7 +3,7 @@ import { assembleTaskPacket, type TaskCandidate, type TaskType } from '../budget
 import { countExactTokens } from '../budget/token-counter.js';
 import { acceptHandoff, prepareHandoff, type Handoff } from '../coordination/handoff.js';
 import { deliverWithDeltaFallback, rememberHandoff } from '../evidence/delta.js';
-import { canonicalize, clearSessionManifest, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
+import { canonicalize, clearSessionManifest, retainRecent, type Evidence, type EvidenceReceipt } from '../evidence/manifest.js';
 import { DirtyJournal } from '../index/dirty-journal.js';
 import { rankByPolicy } from '../retrieval/planner.js';
 import { normalizeRelPath } from '../store/symbols.js';
@@ -111,7 +111,7 @@ export class UnifiedContextEngine {
       const previous = session.latest.get(id);
       const delivery = deliverWithDeltaFallback(session.id, candidate, previous ? [previous.receipt] : [],
         this.receipts && { store: this.receipts, agent, item: id });
-      session.latest.set(id, { receipt: delivery.receipt, text });
+      retainRecent(session.latest, id, { receipt: delivery.receipt, text });
       this.journal.clearDirty(delivery.receipt.source);
       return { id, tokens, delivery };
     });
@@ -139,7 +139,7 @@ export class UnifiedContextEngine {
       return received.map(({ receipt, text, known }, i) => {
         const key = entries[i].item;
         const previous = session.latest.get(key);
-        session.latest.set(key, { receipt, text });
+        retainRecent(session.latest, key, { receipt, text });
         return known ?? (previous?.receipt.id === receipt.id && previous.text === text);
       });
     });

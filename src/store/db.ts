@@ -4,7 +4,6 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import type { OutputLine } from './artifacts.js';
-import { initializeSemanticIndex } from './semantic.js';
 
 export const DEFAULT_DB_REL_PATH = join('.context-gatekeeper', 'index.db');
 
@@ -66,7 +65,7 @@ CREATE TABLE IF NOT EXISTS artifact_lines (
   UNIQUE(artifact_id, line_no)
 );
 
-CREATE INDEX IF NOT EXISTS idx_artifact_lines_art_line ON artifact_lines(artifact_id, line_no);
+DROP INDEX IF EXISTS idx_artifact_lines_art_line;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS artifact_lines_fts USING fts5(
   text,
@@ -118,6 +117,8 @@ CREATE TABLE IF NOT EXISTS symbols (
 );
 
 CREATE INDEX IF NOT EXISTS idx_symbols_file_line ON symbols(file_id, start_line);
+CREATE INDEX IF NOT EXISTS idx_symbols_parent ON symbols(parent_id);
+CREATE INDEX IF NOT EXISTS idx_symbols_qualified_name ON symbols(qualified_name);
 CREATE INDEX IF NOT EXISTS idx_symbols_name ON symbols(name);
 
 CREATE TABLE IF NOT EXISTS symbol_refs (
@@ -404,7 +405,14 @@ export function openDatabase(dbPath: string = getDefaultDbPath(), rootDir?: stri
     )) {
       db.exec("INSERT INTO symbols_fts(symbols_fts) VALUES('rebuild');");
     }
-    initializeSemanticIndex(db);
+    // Legacy triggers require a connection-local encoder, even on lexical writes.
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'symbol_concepts_ai'").get()) {
+      db.exec(`
+        DROP TRIGGER symbol_concepts_ai;
+        DROP TRIGGER IF EXISTS symbol_concepts_ad;
+        DROP TABLE IF EXISTS symbol_concepts_v1;
+      `);
+    }
     db.exec('COMMIT');
   } catch (error) {
     db.close();

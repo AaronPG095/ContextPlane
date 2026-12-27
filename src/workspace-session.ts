@@ -66,7 +66,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     wsDb: DatabaseSync,
     wsDbPath: string,
   ): WorkspaceContext => {
-    const wsArtifactStore = new ArtifactStore(wsDb);
+    const wsArtifactStore = new ArtifactStore(wsDb, id => artifactOwners.delete(id));
     const wsSymbolStore = new SymbolStore(wsDb, hybrid);
     const wsTelemetryStore = new TelemetryStore(wsDb);
     try {
@@ -96,6 +96,21 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
   const defaultCtx = createWorkspaceContext(defaultRoot, db, defaultDbPath);
   workspaces.set(toRootKey(defaultRoot), defaultCtx);
 
+  const forgetWorkspace = (key: string) => {
+    knownWorkspaces.delete(key);
+    for (const [id, root] of artifactOwners) {
+      if (toRootKey(root) === key) artifactOwners.delete(id);
+    }
+  };
+
+  const pruneWorkspaces = () => {
+    while (knownWorkspaces.size > 64) {
+      const oldest = [...knownWorkspaces.keys()].find(candidate => !workspaces.has(candidate));
+      if (!oldest) break;
+      forgetWorkspace(oldest);
+    }
+  };
+
   const getWorkspace = (requestedRoot?: string): WorkspaceContext => {
     const target = resolve(requestedRoot ?? defaultRoot);
     const key = toRootKey(target);
@@ -105,7 +120,10 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
     const wsDbPath = getDefaultDbPath(target);
     const ctx = createWorkspaceContext(target, openDatabase(wsDbPath), wsDbPath);
     workspaces.set(key, ctx);
+    if (knownWorkspaces.has(key)) forgetWorkspace(key);
     knownWorkspaces.set(key, { rootDir: target, dbPath: wsDbPath });
+    for (const id of ctx.artifactStore.listArtifactIds()) artifactOwners.set(id, target);
+    pruneWorkspaces();
     return ctx;
   };
 
@@ -124,9 +142,12 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
 
   const listArtifactIds = (): Set<string> => {
     const ids = new Set(defaultCtx.artifactStore.listArtifactIds());
-    for (const [key, { dbPath }] of knownWorkspaces) {
+    for (const [key, { dbPath, rootDir }] of knownWorkspaces) {
       const workspaceIds = readArtifactStore(key, dbPath, (store) => store.listArtifactIds());
-      for (const id of workspaceIds ?? []) ids.add(id);
+      for (const id of workspaceIds ?? []) {
+        ids.add(id);
+        artifactOwners.set(id, rootDir);
+      }
     }
     return ids;
   };
@@ -134,12 +155,8 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
   const resolveArtifactRoot = (artifactId: string): string => {
     const root = artifactOwners.get(artifactId);
     if (root) return root;
-    if (defaultCtx.artifactStore.getArtifactSize(artifactId)) return defaultRoot;
-    for (const [key, { rootDir, dbPath }] of knownWorkspaces) {
-      if (readArtifactStore(key, dbPath, (store) => store.getArtifactSize(artifactId))) {
-        artifactOwners.set(artifactId, rootDir);
-        return rootDir;
-      }
+    for (const ctx of workspaces.values()) {
+      if (ctx.artifactStore.getArtifactSize(artifactId)) return ctx.rootDir;
     }
     return defaultRoot;
   };
@@ -189,7 +206,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
         if (known) return readArtifactStore(key, known.dbPath, read);
       },
       rememberArtifact(id, root) {
-        artifactOwners.set(id, root);
+        if (toRootKey(root) !== toRootKey(defaultRoot)) artifactOwners.set(id, root);
       },
     };
     let closeSession: (() => Promise<void>) | undefined;
@@ -205,6 +222,7 @@ export function createWorkspaceSessions(options: WorkspaceOptions) {
           }
           workspaceUsers.delete(ctx);
           workspaces.delete(toRootKey(ctx.rootDir));
+          pruneWorkspaces();
           try {
             await ctx.index.close();
           } finally {

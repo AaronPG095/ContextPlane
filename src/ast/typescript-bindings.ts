@@ -422,18 +422,25 @@ export function createTypeScriptResolver(
   modules: Map<string, IndexedModule>, indexedPaths: ReadonlySet<string>,
   candidates = createRelativeModuleResolver(new Set(modules.keys()), indexedPaths),
 ) {
-  const staticMethods = new Map<number, Map<string, number>>();
-  for (const { exports, declarations } of modules.values()) {
-    for (const [offset, entries] of exports.staticMethods ?? []) {
-      const classId = declarations.get(offset);
-      if (classId === undefined) continue;
-      const methods = new Map<string, number>();
-      for (const [name, methodOffset] of entries) {
-        const methodId = declarations.get(methodOffset);
-        if (methodId !== undefined) methods.set(name, methodId);
+  // Only materialize class members when a reference actually traverses one.
+  let staticMethods: Map<number, Map<string, number>> | undefined;
+  function staticMethod(classId: number, name: string) {
+    if (!staticMethods) {
+      staticMethods = new Map();
+      for (const module of modules.values()) {
+        for (const [offset, entries] of module.exports.staticMethods ?? []) {
+          const id = module.declarations.get(offset);
+          if (id === undefined) continue;
+          const methods = new Map<string, number>();
+          for (const [member, methodOffset] of entries) {
+            const methodId = module.declarations.get(methodOffset);
+            if (methodId !== undefined) methods.set(member, methodId);
+          }
+          staticMethods.set(id, methods);
+        }
       }
-      staticMethods.set(classId, methods);
     }
+    return staticMethods.get(classId)?.get(name);
   }
 
   function resolve(from: string, binding: TypeScriptTarget, stack: Set<string>): Resolution {
@@ -446,7 +453,7 @@ export function createTypeScriptResolver(
     for (const member of binding.members ?? []) {
       if (typeof result === 'string') result = resolveExport(result, member, binding.space, stack);
       else if (typeof result === 'number' && binding.space === 'value') {
-        result = staticMethods.get(result)?.get(member) ?? UNKNOWN;
+        result = staticMethod(result, member) ?? UNKNOWN;
       } else return UNKNOWN;
     }
     return result;
@@ -454,13 +461,16 @@ export function createTypeScriptResolver(
 
   const namedExports = new Map<string, Map<string, TypeScriptTarget | null>>();
   const exportKey = (name: string, space: Space) => `${space}:${name}`;
-  for (const [path, module] of modules) {
+  function exportsFor(path: string) {
+    const cached = namedExports.get(path);
+    if (cached) return cached;
     const names = new Map<string, TypeScriptTarget | null>();
-    for (const entry of module.exports.named) {
+    for (const entry of modules.get(path)?.exports.named ?? []) {
       const key = exportKey(entry.name, entry.space);
       names.set(key, names.has(key) ? null : entry.target);
     }
     namedExports.set(path, names);
+    return names;
   }
 
   function resolveExport(path: string, name: string, space: Space, stack: Set<string>): Resolution {
@@ -469,7 +479,7 @@ export function createTypeScriptResolver(
     if (stack.has(key)) return undefined;
     stack.add(key);
     try {
-      const explicit = namedExports.get(path)?.get(slot);
+      const explicit = exportsFor(path).get(slot);
       if (explicit !== undefined) return explicit === null ? UNKNOWN : resolve(path, explicit, stack);
       if (name === 'default') return undefined;
       let result: Resolution;

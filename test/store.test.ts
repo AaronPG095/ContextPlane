@@ -193,9 +193,9 @@ describe('ArtifactStore (node:sqlite FTS5)', () => {
       dbs.push(legacy);
       await indexWorkspace(new SymbolStore(legacy), dir);
       legacy.exec(`
-        DROP TRIGGER symbol_concepts_ai;
-        DROP TRIGGER symbol_concepts_ad;
-        DROP TABLE symbol_concepts_v1;
+        DROP TRIGGER IF EXISTS symbol_concepts_ai;
+        DROP TRIGGER IF EXISTS symbol_concepts_ad;
+        DROP TABLE IF EXISTS symbol_concepts_v1;
         DROP INDEX idx_symbols_qualified_name;
         DROP TRIGGER symbols_ai;
         DROP TRIGGER symbols_ad;
@@ -238,4 +238,17 @@ describe('ArtifactStore (node:sqlite FTS5)', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+it('uses the unique artifact line index and indexes symbol parents', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const indexes = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'index'").all().map(row => row.name);
+    expect(indexes).not.toContain('idx_artifact_lines_art_line');
+    expect(indexes).toContain('idx_symbols_parent');
+    expect(db.prepare("SELECT count(*) AS n FROM pragma_index_list('artifact_lines') WHERE [unique] = 1").get()?.n)
+      .toBe(1);
+  } finally {
+    db.close();
+  }
 });

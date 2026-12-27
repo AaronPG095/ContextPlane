@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { indexWorkspace } from '../src/ast/indexer.js';
 import { openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
@@ -87,3 +87,26 @@ it('keeps warm symbol queries within 2x p95 at 10x corpus size', async () => {
     }
   }
 }, 60_000);
+
+it('limits reference resolution and call synchronization to the edited dependency graph', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'cgk-scoped-'));
+  const db = openDatabase(':memory:');
+  try {
+    const store = new SymbolStore(db);
+    writeFileSync(join(root, 'a.ts'), 'export function a() {}');
+    writeFileSync(join(root, 'b.ts'), "import { a } from './a'; a();");
+    writeFileSync(join(root, 'c.ts'), 'export function c() {} c();');
+    await indexWorkspace(store, root);
+    const prepare = vi.spyOn(db, 'prepare');
+    writeFileSync(join(root, 'a.ts'), 'export function a() { return 1; }');
+    await indexWorkspace(store, root);
+    const scoped = prepare.mock.calls.filter(([sql]) => sql.includes('SELECT r.id, r.ts_binding') ||
+      sql.includes('INSERT INTO symbol_calls'));
+    expect(scoped).toHaveLength(2);
+    for (const [sql] of scoped) expect(sql).toContain('json_each(?)');
+    expect(db.prepare('SELECT count(*) AS n FROM symbol_calls').get()?.n).toBe(2);
+  } finally {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
