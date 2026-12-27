@@ -10,12 +10,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$NodeArgs = @((Join-Path $PSScriptRoot "sync.mjs"))
-if ($AllKnown) { $NodeArgs += "--all-known" }
-if ($Check)    { $NodeArgs += "--check" }
-if ($DryRun)   { $NodeArgs += "--dry-run" }
-if ($InitPrefix) { $NodeArgs += @("--init-prefix", $InitPrefix) }
-foreach ($p in $RepoPaths) { $NodeArgs += $p }
+$Config = Get-Content -Raw (Join-Path $PSScriptRoot "ticket.config.json") | ConvertFrom-Json
+if ($Config.mode -eq "universal" -and $Config.tracker -eq "local") {
+    Write-Output "Skipping vendored workflow sync in universal mode with local tracking."
+    exit 0
+}
 
-& node @NodeArgs
-exit $LASTEXITCODE
+throw "Repository sync requires a workflow installation with sync support."

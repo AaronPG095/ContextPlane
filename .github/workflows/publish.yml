@@ -20,11 +20,7 @@ jobs:
           cache: "npm"
           registry-url: "https://registry.npmjs.org"
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
-      - run: npm run bench
-      - run: node scripts/smoke-tarball.mjs .release-tarball
+      - run: npm run qualify -- .release-tarball
       - run: sha256sum -c verified.tgz.sha256
         working-directory: .release-tarball
       - run: npm publish .release-tarball/verified.tgz --provenance --access public

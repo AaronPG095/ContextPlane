@@ -324,7 +324,8 @@ describe('MCP stdio server & CLI proxy E2E', () => {
       await client.connect(clientTransport);
       const read = async (id: string) => {
         const { contents } = await client.readResource({ uri: `artifact://${id}` });
-        return contents[0].text as string;
+        if (!('text' in contents[0])) throw new Error('Expected text resource');
+        return contents[0].text;
       };
       const manyLines = save(Array.from({ length: 501 }, (_, i) => `line ${i + 1}`));
       const byLines = await read(manyLines);

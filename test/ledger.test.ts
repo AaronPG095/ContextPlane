@@ -21,7 +21,9 @@ it('sets busy_timeout before WAL and closes the handle if WAL fails', () => {
   try {
     expect(() => openDatabase(join(dir, 'index.db'))).toThrow('WAL failed');
     expect(exec.mock.calls).toEqual([['PRAGMA busy_timeout = 5000;'], ['PRAGMA journal_mode = WAL;']]);
-    expect(() => exec.mock.contexts[0].prepare('SELECT 1')).toThrow();
+    const connection = exec.mock.contexts[0];
+    if (!(connection instanceof DatabaseSync)) throw new Error('Expected SQLite connection');
+    expect(() => connection.prepare('SELECT 1')).toThrow();
   } finally {
     exec.mockRestore();
     rmSync(dir, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 {
   "name": "contextplane",
-  "version": "10.5.0",
+  "version": "10.6.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -41,8 +41,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit && npm run typecheck:tests",
+    "typecheck:tests": "tsc -p tsconfig.test.json",
     "pretest": "npm run build",
     "test": "node --no-warnings ./node_modules/vitest/vitest.mjs run",
     "bench": "node --no-warnings ./node_modules/tsx/dist/cli.mjs benchmarks/run.ts",
@@ -51,9 +52,11 @@
     "eval:tasks": "node --import tsx benchmarks/task-eval.mjs",
     "eval:sessions": "node --import tsx benchmarks/session-eval.mjs",
     "bench:policy": "npm run build && node --no-warnings benchmarks/policy-replay.mjs",
-    "ratchet": "npm run build && node --no-warnings benchmarks/ratchet-gate.mjs",
+    "ratchet": "npm run build && npm run ratchet:built",
+    "ratchet:built": "node --no-warnings benchmarks/ratchet-gate.mjs",
     "eval:v5": "npm run typecheck && npm run build && npm run bench && npm run bench:nav && npm run bench:search && npm run bench:policy",
-    "prepublishOnly": "npm run typecheck && npm run build && npm test && npm run bench && node scripts/smoke-tarball.mjs"
+    "qualify": "npm run build && npm run typecheck && npm --ignore-scripts test && npm run bench && npm run ratchet:built && node scripts/smoke-tarball.mjs",
+    "prepublishOnly": "npm run qualify"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

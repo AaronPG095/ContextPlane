@@ -8,7 +8,6 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { indexWatchedPath, indexWorkspace } from '../src/ast/indexer.js';
 import type { startDaemon } from '../src/daemon/ipc.js';
-import type { createGatekeeperServer } from '../src/server.js';
 import { ArtifactStore } from '../src/store/artifacts.js';
 import { getDefaultDbPath, openDatabase } from '../src/store/db.js';
 import { SymbolStore } from '../src/store/symbols.js';
@@ -104,7 +103,7 @@ it('enables background indexing via the stdio environment flag', async () => {
 });
 
 it('releases a secondary watcher after its last client disconnects and closes the default workspace on shutdown', async () => {
-  const { createGatekeeperServer: create } = await import('../dist/src/server.js') as { createGatekeeperServer: typeof createGatekeeperServer };
+  const { createGatekeeperServer: create } = await import('../dist/src/server.js');
   const { WorkspaceIndex } = await import('../dist/src/ast/workspace-index.js');
   const closeIndex = vi.spyOn(WorkspaceIndex.prototype, 'close');
   const other = join(root, 'secondary');

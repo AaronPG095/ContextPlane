@@ -68,7 +68,8 @@ it('reduces actual MCP calls while preserving declaration and caller evidence, w
       calls++;
       const response = await client.callTool({ name, arguments: args });
       expect(response.isError).toBeFalsy();
-      return (response.content[0] as { text: string }).text;
+      if (!Array.isArray(response.content) || typeof response.content[0]?.text !== 'string') throw new Error('Expected text result');
+      return response.content[0].text;
     };
     expect(await call('repo_map', { query: 'add' })).toContain('math.ts');
     expect(await call('symbol_outline', { file: target.file })).toContain('add');

@@ -135,11 +135,14 @@ describe('MCP compression gateway', () => {
     await client.listTools();
     const result = await client.callTool({ name: 'echo', arguments: { description: 'large' } });
     const pointer = result.structuredContent;
+    if (!pointer || typeof pointer !== 'object' || !('uri' in pointer) || !('artifact_id' in pointer)) {
+      throw new Error('Expected artifact pointer');
+    }
     expect(pointer).toMatchObject({ artifact_id: expect.any(String), uri: expect.stringMatching(/^artifact:\/\//) });
-    expect(firstText(result)).toContain(pointer?.uri);
+    expect(firstText(result)).toContain(pointer.uri);
     expect(firstText(result).length).toBeLessThan(800);
 
-    const artifact_id = pointer?.artifact_id;
+    const artifact_id = pointer.artifact_id;
     const search = await client.callTool({
       name: 'fetch_chunk', arguments: { artifact_id, query: 'gatewaysearchmarker', context_lines: 0 },
     });

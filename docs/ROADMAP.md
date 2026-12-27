@@ -4,29 +4,31 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v10.3 (Era 11 Milestone 1 complete).
+- **Latest shipped:** v10.6 (Era 11 Milestone 2 complete).
 
 ## Active Milestone
 
-### v10.4–v10.6 — Trustworthy Evals, Pagination & Workflows (Era 11 Milestone 2)
+### v10.7–v10.9 — Performance, Lifecycle & Fresh GREEN Gate (Era 11 Milestone 3)
 - **Status:** In Progress
+- **Goal:** Improve indexing and session performance, bound resource use, and resolve AST and integration defects.
+- **Done when:** Phases 7–9 pass regression checks, documentation matches the release, qualification passes, and a fresh audit reports zero P0 and P1 findings.
+- **Depends on:** v10.4–v10.6
+- [ ] Phase 7 (v10.7) — Indexing, DB & session performance: batch N+1 temporal queries (`P2-01`), fix `artifact_lines`/`symbols(parent_id)` indexes (`P2-02`), scope single-file rebinding (`P2-03`), lazy semantic FTS (`P2-04`), bound evidence/lease/daemon state (`P1-20`, `P2-05`, `P2-06`). *(no plan yet)*
+- [ ] Phase 8 (v10.8) — AST, telemetry & integration drift: fix TS `scopedOnly` type refs (`P1-02`), `.gitignore` compiler (`P1-04`), deletion-only caller invalidation (`P1-05`), watch-mode `incrementalIndexing` (`P1-06`), POSIX backslash paths (`P1-07`), `session-state` ordering/types (`P2-07`), batch telemetry (`P2-08`), ledger label (`P2-09`), markdown fences (`P2-10`), and proxy collapse wiring/cleanup (`P2-11`). *(no plan yet)*
+- [ ] Phase 9 (v10.9) — Docs reconciliation & fresh GREEN re-audit: update `docs/ARCHITECTURE.md` to v10+, reconcile `ROADMAP.md` backlog, run unified qualification, and pass fresh `gpt-6.3-astra` full-repo `repo-health` re-audit (`GREEN`: 0 P0, 0 P1). *(no plan yet)*
+
+## Upcoming Milestones
+
+## Recently Shipped
+
+### v10.4–v10.6 — Trustworthy Evals, Pagination & Workflows (Era 11 Milestone 2)
+- **Status:** Shipped
 - **Goal:** Close pagination, response-budget, benchmark-integrity, workflow, and Node.js runtime-floor defects.
 - **Done when:** Phases 4–6 pass regression checks for pagination, response budgets, benchmark accuracy, and the supported Node.js runtime. CI and local qualification pass on a clean build.
 - **Depends on:** v10.1–v10.3
 - [x] Phase 4 (v10.4) — Compaction, pagination & budget integrity: fix 50-match silent cap (`P1-09`), delta comparison (`P1-10`), short-output omission (`P1-11`), 1 MB generic diagnostic blowup (`P1-12`), `evidence_set` `maxChars` (`P1-13`), outline/refs budgets (`P1-14`), and batch footer preservation (`P1-15`). [plan](plans/CGK-Plan-Era11-Phase4-Compaction-Pagination-Budgets-2026-12.plan.md).
 - [x] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor (P1-21, P1-22, P1-23). [plan](plans/CGK-Plan-Era11-Phase5-Trustworthy-Evals-Runtime-Floor-2026-12.plan.md).
-- [ ] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`). *(no plan yet)*
-
-## Upcoming Milestones
-
-### v10.7–v10.9 — Performance, Lifecycle & Fresh GREEN Gate (Era 11 Milestone 3)
-- **Status:** Planned
-- **Depends on:** v10.4–v10.6
-- [ ] Phase 7 (v10.7) — Indexing, DB & session performance: batch N+1 temporal queries (`P2-01`), fix `artifact_lines`/`symbols(parent_id)` indexes (`P2-02`), scope single-file rebinding (`P2-03`), lazy semantic FTS (`P2-04`), bound evidence/lease/daemon state (`P1-20`, `P2-05`, `P2-06`).
-- [ ] Phase 8 (v10.8) — AST, telemetry & integration drift: fix TS `scopedOnly` type refs (`P1-02`), `.gitignore` compiler (`P1-04`), deletion-only caller invalidation (`P1-05`), watch-mode `incrementalIndexing` (`P1-06`), POSIX backslash paths (`P1-07`), `session-state` ordering/types (`P2-07`), batch telemetry (`P2-08`), ledger label (`P2-09`), markdown fences (`P2-10`), and proxy collapse wiring/cleanup (`P2-11`).
-- [ ] Phase 9 (v10.9) — Docs reconciliation & fresh GREEN re-audit: update `docs/ARCHITECTURE.md` to v10+, reconcile `ROADMAP.md` backlog, run unified qualification, and pass fresh `gpt-6.3-astra` full-repo `repo-health` re-audit (`GREEN`: 0 P0, 0 P1).
-
-## Recently Shipped
+- [x] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`). [plan](plans/CGK-Plan-Era11-Phase6-Qualification-Workflows-Build-2026-12.plan.md).
 
 ### v10.1–v10.3 — Data Safety, Security & Evidence Integrity (Era 11 Milestone 1)
 - **Status:** Shipped

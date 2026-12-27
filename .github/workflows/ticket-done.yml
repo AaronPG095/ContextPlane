@@ -33,13 +33,10 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Close tickets
-        env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr || github.event.pull_request.number }}
-        run: node scripts/ticket.mjs ci-done --pr-number "$PR_NUMBER"
+      - name: Check tracker mode
+        run: |
+          if ! jq -e '.tracker == "local"' scripts/ticket.config.json >/dev/null; then
+            echo "::error::Non-local tracking requires an ADW ci-done integration."
+            exit 1
+          fi
+          echo "Local tickets derive completion from the protected branch. No remote update needed."
