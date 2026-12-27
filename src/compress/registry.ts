@@ -3,6 +3,7 @@ import { loadDeclarativeRules, matchesDeclarativeRule, compressDeclarativeText, 
 import { compressCargo } from './rules/cargo.js';
 import { compressDotnet } from './rules/dotnet.js';
 import { compressEslint } from './rules/eslint.js';
+import { boundSummary } from '../tools/response-budget.js';
 import { compressGeneric } from './rules/generic.js';
 import { compressGit } from './rules/git.js';
 import { compressGo } from './rules/go.js';
@@ -246,7 +247,7 @@ export function compressWithRule(
       ? compressJson(lines, exitCode)
       : compressDeclarativeText(rule, lines, exitCode);
     if (summary !== undefined && (rawClean === undefined || summary.length < rawClean.length)) {
-      return { rule: `custom:${rule.name}`, summary };
+      return { rule: `custom:${rule.name}`, summary: boundSummary(summary) };
     }
     rule = fallback === 'generic' ? 'json' : fallback;
   }
@@ -261,7 +262,7 @@ export function compressWithRule(
 }
 
 function capSummary(rule: BuiltinRuleName, summary: string, raw?: string, maxChars?: number): string {
-  return rule !== 'search' && raw !== undefined && maxChars !== undefined && summary.length > maxChars
+  return boundSummary(rule !== 'search' && raw !== undefined && maxChars !== undefined && summary.length > maxChars
     ? raw
-    : summary;
+    : summary);
 }

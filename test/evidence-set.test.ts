@@ -13,7 +13,7 @@ describe('Bounded evidence set assembly (v3.7)', () => {
     const root = mkdtempSync(join(tmpdir(), 'cgk-evidence-'));
     mkdirSync(join(root, 'src'), { recursive: true });
     mkdirSync(join(root, 'test'), { recursive: true });
-    writeFileSync(join(root, 'src', 'core.ts'), 'export function compute(x: number): number { return x + 1; }\n');
+    writeFileSync(join(root, 'src', 'core.ts'), `export function compute(x: number): number {\n${'  // evidence line\n'.repeat(30)}  return x + 1;\n}\n`);
     writeFileSync(join(root, 'src', 'svc.ts'), "import { compute } from './core.js';\nexport function runSvc(n: number): number { return compute(n); }\n");
     writeFileSync(join(root, 'test', 'svc.test.ts'), "import { runSvc } from '../src/svc.js';\nexport function testRun() { return runSvc(1); }\n");
 
@@ -27,6 +27,10 @@ describe('Bounded evidence set assembly (v3.7)', () => {
       expect(first.content.length).toBeLessThanOrEqual(RESPONSE_CHAR_BUDGET);
       expect(first.content).toContain('compute');
       expect(first.callersCount).toBeGreaterThanOrEqual(1);
+      const limited = assembleEvidenceSet(store, { rootDir: root, file: 'src/core.ts', symbol: 'compute', maxChars: 400 });
+      expect(first.content.length).toBeGreaterThan(400);
+      expect(limited.content.length).toBeLessThanOrEqual(400);
+      expect(limited.content).toContain('more evidence lines');
     } finally {
       db.close();
       try {

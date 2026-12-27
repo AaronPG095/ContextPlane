@@ -189,6 +189,26 @@ describe('Navigation tools (repoMap, symbolOutline, readSymbol, findReferences)'
     expect(result.passed).toBe(true);
   }, 15_000);
 
+  it('bounds large outlines and references with omission counts', () => {
+    const long = 'x'.repeat(800);
+    const symbols = Array.from({ length: 30 }, (_, i) => ({
+      qualified_name: 'name' + i, signature: long, kind: 'function', start_line: i, end_line: i,
+    }));
+    const store = {
+      getFileMeta: () => ({ line_count: 30 }),
+      getFileSymbols: () => symbols,
+      findReferences: () => symbols.map(s => ({ rel_path: 'file.ts', line_no: s.start_line, snippet: long })),
+    } as unknown as SymbolStore;
+    for (const maxChars of [400, 12_000]) {
+      const outline = symbolOutline(store, { file: 'file.ts', maxChars });
+      const refs = findReferences(store, { symbol: 'name', maxChars });
+      expect(outline.content.length).toBeLessThanOrEqual(maxChars);
+      expect(outline.content).toContain('symbols omitted');
+      expect(refs.content.length).toBeLessThanOrEqual(maxChars);
+      expect(refs.content).toContain(`${30 - refs.count} references omitted`);
+    }
+  });
+
   it('limits outlines in source order and filters names and signatures before limiting', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cgk-outline-'));
     tempDirs.push(dir);

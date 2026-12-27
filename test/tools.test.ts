@@ -73,6 +73,29 @@ describe('runCompact + fetchChunk integration', () => {
     expect(byRange.content).toContain('L1: ok line 1');
   });
 
+  it('detects moved, reordered and repeated output even when previews coincide', async () => {
+    const db = openDatabase(':memory:');
+    dbs.push(db);
+    const store = new ArtifactStore(db);
+    const command = 'node -e "console.log(\'b.ts:\'); console.log(\'match\'); console.log(\'other\')"';
+    const cases = [
+      ['a.ts:', 'match', 'other'], ['b.ts:', 'other', 'match'], ['b.ts:', 'match', 'match', 'other'],
+    ];
+    for (const lines of cases) {
+      store.saveArtifact({ command, cwd: process.cwd(), exitCode: 0, durationMs: 0,
+        summaryText: lines.join('\n'), lines: lines.map(text => ({ stream: 'stdout', text })) });
+      const result = await runCompact(store, { command });
+      expect(result.summary).not.toContain('No change');
+    }
+    const original = await runCompact(store, { command });
+    store.saveArtifact({ command, cwd: process.cwd(), exitCode: 0, durationMs: 0,
+      summaryText: 'b.ts:\nmatch\nother',
+      lines: cases[1].map(text => ({ stream: 'stdout', text })) });
+    const changed = await runCompact(store, { command });
+    expect(original.summary).toContain('No change');
+    expect(changed.summary).toContain('Raw output changed');
+  });
+
   it('returns delta-only summary on repeat runCompact calls for the same command and cwd', async () => {
     const db = openDatabase(':memory:');
     dbs.push(db);

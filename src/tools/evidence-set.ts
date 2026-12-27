@@ -26,17 +26,17 @@ export function assembleEvidenceSet(
   store: SymbolStore,
   input: EvidenceSetInput,
 ): EvidenceSetResult {
-  const maxChars = Math.max(400, Math.min(RESPONSE_CHAR_BUDGET, input.maxChars ?? RESPONSE_CHAR_BUDGET));
+  const maxChars = Math.max(0, Math.min(RESPONSE_CHAR_BUDGET, input.maxChars ?? RESPONSE_CHAR_BUDGET));
   // Preserve readSymbol's stale-index checks for edits before the next refresh.
   const file = normalizeRelPath(input.file);
   const stat = statSync(resolve(input.rootDir, file), { bigint: true, throwIfNoEntry: false });
-  if (!stat) return buildEvidence(store, input);
+  if (!stat) return buildEvidence(store, input, maxChars);
   const key = JSON.stringify([input.rootDir, file, input.symbol, maxChars,
     String(stat.ino), String(stat.mtimeNs), String(stat.ctimeNs), String(stat.size)]);
-  return evidence.getOrCompute(store, key, () => buildEvidence(store, input), input.rootDir);
+  return evidence.getOrCompute(store, key, () => buildEvidence(store, input, maxChars), input.rootDir);
 }
 
-function buildEvidence(store: SymbolStore, input: EvidenceSetInput): EvidenceSetResult {
+function buildEvidence(store: SymbolStore, input: EvidenceSetInput, maxChars: number): EvidenceSetResult {
   const target = readSymbol(store, {
     rootDir: input.rootDir,
     file: input.file,
@@ -63,6 +63,7 @@ function buildEvidence(store: SymbolStore, input: EvidenceSetInput): EvidenceSet
     rows,
     0,
     (omitted) => `... (+${omitted} more evidence lines; narrow target or inspect callers)`,
+    maxChars,
   );
   return {
     file: target.file,

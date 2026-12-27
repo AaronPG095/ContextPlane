@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ArtifactLineRow, ArtifactStore } from '../store/artifacts.js';
-import { RESPONSE_CHAR_BUDGET, safeFragmentEnd } from './response-budget.js';
+import { countExactTokens } from '../budget/token-counter.js';
+import { budgetPage, RESPONSE_CHAR_BUDGET, safeFragmentEnd } from './response-budget.js';
 
 export const DEFAULT_MAX_RANGE_LINES = 120;
 
@@ -66,6 +67,7 @@ export function fetchChunk(
   store: ArtifactStore,
   input: FetchChunkInput,
   reservedChars?: number,
+  pageBudget?: { maxChars: number; maxTokens: number },
 ): FetchChunkResult {
   return store.readSnapshot(() => {
     const artifact = store.getArtifact(input.artifact_id);
@@ -76,9 +78,9 @@ export function fetchChunk(
     const range = input.line_range === undefined ? undefined : parseLineRange(input.line_range);
     const query = range ? '' : input.query?.trim() ?? '';
     const mode = range ? 'line_range' : query ? 'fts_query' : 'head';
-    const maxLines = positiveInt(input.max_lines, range ? DEFAULT_MAX_RANGE_LINES : artifact.raw_lines);
-    const context = Math.min(artifact.raw_lines, Math.max(0, Math.floor(input.context_lines ?? 2)));
     const limit = positiveInt(input.limit, 50);
+    const maxLines = positiveInt(input.max_lines, range ? DEFAULT_MAX_RANGE_LINES : query ? limit : artifact.raw_lines);
+    const context = Math.min(artifact.raw_lines, Math.max(0, Math.floor(input.context_lines ?? 2)));
     const start = range?.[0] ?? 1;
     const end = Math.min(artifact.raw_lines, range?.[1] ?? 50);
     const key = createHash('sha256')
@@ -87,11 +89,12 @@ export function fetchChunk(
     const position = input.cursor === undefined ? { ...FIRST, line: start } : decodeCursor(input.cursor, key);
     if (position.line < start || (!query && position.section !== 0)) throw new Error(INVALID_CURSOR);
     const meta = { artifact_id: artifact.id, total_lines: artifact.raw_lines, mode } as const;
-    const capacity = RESPONSE_CHAR_BUDGET - (reservedChars ??
-      formatFetchHeader({ ...meta, returned_lines: artifact.raw_lines }).length) - 1;
-    const rows = selectedRows(store, artifact.id, position, end, query, context, limit);
+    const header = formatFetchHeader({ ...meta, returned_lines: artifact.raw_lines });
+    const capacity = (pageBudget?.maxChars ?? RESPONSE_CHAR_BUDGET) - (reservedChars ?? header.length) - 1;
+    const tokens = pageBudget ? pageBudget.maxTokens - countExactTokens(header) : undefined;
+    const rows = selectedRows(store, artifact.id, position, end, query, context);
 
-    return { ...meta, ...renderPage(rows, position, key, capacity, maxLines, input.cursor !== undefined) };
+    return { ...meta, ...renderPage(rows, position, key, capacity, maxLines, input.cursor !== undefined, tokens) };
   });
 }
 
@@ -118,7 +121,6 @@ function* selectedRows(
   end: number,
   query: string,
   context: number,
-  limit: number,
 ): Generator<ArtifactLineRow & { section: number }> {
   if (!query) {
     for (const row of store.iterateLineRange(artifactId, position.line, end)) {
@@ -127,7 +129,7 @@ function* selectedRows(
     return;
   }
 
-  const matches = store.searchLineNumbers(artifactId, query, limit);
+  const matches = store.searchLineNumbers(artifactId, query);
   if (position.section === 0) {
     for (const row of store.iterateSearchRows(artifactId, matches, 0, position.line)) {
       yield { ...row, section: 0 };
@@ -148,6 +150,7 @@ function renderPage(
   capacity: number,
   maxLines: number,
   resuming: boolean,
+  maxTokens?: number,
 ): Pick<FetchChunkResult, 'content' | 'returned_lines' | 'truncated' | 'continuation'> {
   const cursorAt = (section: number, line: number, offset: number) => `${section}.${line}.${offset}.${key}`;
   const footer = (cursor: string) => `\n... (continue fetch_chunk with cursor="${cursor}")`;
@@ -168,7 +171,9 @@ function renderPage(
       if (offset >= line.length || safeFragmentEnd(line, offset) !== offset) throw new Error(INVALID_CURSOR);
       const nextCursor = next.done ? undefined : cursorAt(next.value.section, next.value.line_no, 0);
 
-      if (content.length + line.length - offset + (nextCursor ? footer(nextCursor).length : 0) <= capacity) {
+      const suffix = nextCursor ? footer(nextCursor) : '';
+      if (content.length + line.length - offset + suffix.length <= capacity &&
+          (maxTokens === undefined || countExactTokens(content + line.slice(offset) + suffix) <= maxTokens)) {
         content += line.slice(offset);
         returned += 1;
         if (returned < maxLines || !nextCursor) {
@@ -179,9 +184,8 @@ function renderPage(
       } else {
         continuation = cursorAt(row.section, row.line_no, offset);
         if (returned === 0) {
-          const reserve = footer(cursorAt(row.section, row.line_no, line.length)).length;
-          const end = safeFragmentEnd(line, Math.min(line.length - 1, offset + capacity - reserve));
-          if (end <= offset) throw new Error('Insufficient response budget for artifact evidence.');
+          const { end } = budgetPage(line, offset, '',
+            end => footer(cursorAt(row.section, row.line_no, end)), capacity, maxTokens);
           content = line.slice(offset, end);
           returned += 1;
           continuation = cursorAt(row.section, row.line_no, end);

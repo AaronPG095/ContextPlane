@@ -1,3 +1,4 @@
+import { budgetRows, RESPONSE_CHAR_BUDGET } from './response-budget.js';
 import { normalizeRelPath, type SymbolStore } from '../store/symbols.js';
 
 const DEFAULT_LIMIT = 80;
@@ -5,6 +6,7 @@ const DEFAULT_LIMIT = 80;
 export interface SymbolOutlineInput {
   file: string;
   limit?: number;
+  maxChars?: number;
   query?: string;
 }
 
@@ -28,12 +30,13 @@ export function symbolOutline(
     throw new Error(`File not indexed: ${file}`);
   }
 
+  const maxChars = Math.min(input.maxChars ?? RESPONSE_CHAR_BUDGET, RESPONSE_CHAR_BUDGET);
   const symbols = store.getFileSymbols(file);
   if (symbols.length === 0) {
     return {
       file,
       symbol_count: 0,
-      content: `${file} (${meta.line_count}L): (no symbols extracted)`,
+      content: `${file} (${meta.line_count}L): (no symbols extracted)`.slice(0, maxChars),
     };
   }
 
@@ -54,13 +57,12 @@ export function symbolOutline(
       `${indent}L${sym.start_line}-L${sym.end_line} [${exp}${sym.kind}] ${sym.qualified_name} — ${sym.signature}`,
     );
   }
-  if (matches.length > visible.length) {
-    lines.push(`... (${matches.length - visible.length} symbols omitted; refine query or increase limit)`);
-  }
+  const { content } = budgetRows(lines, matches.length - visible.length,
+    count => `... (${Math.min(count, matches.length)} symbols omitted; refine query or increase limit)`, maxChars);
 
   return {
     file,
     symbol_count: matches.length,
-    content: lines.join('\n'),
+    content,
   };
 }

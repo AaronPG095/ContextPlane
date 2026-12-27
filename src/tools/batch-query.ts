@@ -6,7 +6,7 @@ import { findReferences } from './find-references.js';
 import { measuredFetchChunk } from './measured-artifacts.js';
 import { readSymbolsWithRefresh } from './read-symbol.js';
 import { repoMap } from './repo-map.js';
-import { SessionBudgetTracker } from './response-budget.js';
+import { RESPONSE_CHAR_BUDGET, SessionBudgetTracker } from './response-budget.js';
 import { symbolOutline } from './symbol-outline.js';
 import { countExactTokens } from '../budget/token-counter.js';
 import { navigationIntents, selectNavigationStrategy, type NavigationInput, type NavigationPlan } from '../navigation/adaptive-strategy.js';
@@ -104,15 +104,27 @@ export async function runBatchQuery(
     ? [`Strategy: ${navigation.strategy}\nFallback: ${navigation.fallbackCondition}`]
     : [];
 
-  const append = (section: string, index: number) => {
-    const cap = navigation?.steps[index].maxTokens;
-    sections.push(cap === undefined ? section : new SessionBudgetTracker(cap, cap)
-      .deliver(section, '\n[Step truncated; refine before proceeding.]'));
+  const truncated = '\n[Step truncated; refine before proceeding.]';
+  const append = (section: string, cap: number) => {
+    const footer = section.match(/\n(?:\.\.\. \((?:continue |.*omitted; ).*\)|cursor=\S+)$/)?.[0];
+    const recovery = footer && !footer.includes('cursor=') && countExactTokens(footer) < cap ? footer : truncated;
+    const rendered = new SessionBudgetTracker(cap, cap).deliver(section, recovery);
+    if (rendered) sections.push(rendered);
+    return rendered !== section;
   };
 
   for (const [index, step] of input.steps.entries()) {
     if (!deps.budget.available) return '';
     const label = step.id?.trim() || `step_${index + 1}`;
+    const heading = `## [${label}] ${step.tool} (ok)\n`;
+    const used = sections.join('\n\n');
+    const remaining = input.steps.length - index;
+    const reserve = navigation || deps.budget.available < 256 ? 0 : 64;
+    const available = Math.max(0, deps.budget.available - countExactTokens(used) - reserve - (used ? 1 : 0));
+    const share = Math.floor(available / remaining);
+    const cap = Math.min(navigation?.steps[index].maxTokens ?? (share < 128 ? available : share), available);
+    if (!cap) break;
+    const maxChars = Math.max(0, Math.floor((RESPONSE_CHAR_BUDGET - used.length - 2 - reserve * 3) / remaining) - heading.length);
     try {
       let output: string;
       let incomplete = false;
@@ -127,7 +139,7 @@ export async function runBatchQuery(
         }
         case 'symbol_outline': {
           const res = deps.symbolStore.readSnapshot(() =>
-            symbolOutline(deps.symbolStore, step.args),
+            symbolOutline(deps.symbolStore, { ...step.args, maxChars }),
           );
           output = res.content;
           incomplete = res.symbol_count === 0;
@@ -142,13 +154,15 @@ export async function runBatchQuery(
             includeDeps: step.args.include_deps,
             profile: step.args.profile,
             cursor: step.args.cursor,
+            maxChars,
+            maxTokens: cap - countExactTokens(heading),
           }, deps.refreshFile);
           output = res.text;
           incomplete = res.continuation !== undefined;
           break;
         }
         case 'find_references': {
-          const res = findReferences(deps.symbolStore, step.args);
+          const res = findReferences(deps.symbolStore, { ...step.args, maxChars });
           output = res.content;
           break;
         }
@@ -161,16 +175,16 @@ export async function runBatchQuery(
             },
             step.args,
             'mcp',
+            { maxChars, maxTokens: cap - countExactTokens(heading) },
           );
           break;
         }
       }
-      const section = `## [${label}] ${step.tool} (ok)\n${output}`;
-      append(section, index);
-      if (navigation && (incomplete || countExactTokens(section) > navigation.steps[index].maxTokens)) break;
+      const shortened = append(heading + output, cap);
+      if (navigation && (incomplete || shortened)) break;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      append(`## [${label}] ${step.tool} (error)\nError: ${message}`, index);
+      append(`## [${label}] ${step.tool} (error)\nError: ${message}`, cap);
       if (navigation) break;
     }
   }
@@ -181,7 +195,16 @@ export async function runBatchQuery(
     .map((s) => s.split('\n')[0]);
   const errorSummary = errorSteps.length > 0 ? `\nErrors in batch: ${errorSteps.join('; ')}` : '';
   const notice = `\n\n[Truncated batch_query output at response budget; narrow step limits or split into smaller batches.${errorSummary}]`;
-  return deps.budget.deliver(combined, notice);
+  const partial = !navigation && sections.some(section => section.includes(truncated) ||
+    section.includes('continue read_symbol') || section.includes('continue fetch_chunk') || section.includes('\ncursor='));
+  const withNotice = combined + notice;
+  const fits = withNotice.length <= RESPONSE_CHAR_BUDGET && countExactTokens(withNotice) <= deps.budget.available;
+  const hasCursor = combined.includes('cursor=');
+  const delivery = partial && (fits || !hasCursor) ? withNotice : combined;
+  if (hasCursor && (delivery.length > RESPONSE_CHAR_BUDGET || countExactTokens(delivery) > deps.budget.available)) {
+    return deps.budget.deliver('[Batch budget exhausted; retry the step for a continuation.]', truncated);
+  }
+  return deps.budget.deliver(delivery, notice);
 }
 
 export async function runAdaptiveNavigation(deps: BatchQueryDeps, input: NavigationInput): Promise<string> {

@@ -155,6 +155,20 @@ export class ArtifactStore {
     };
   }
 
+  /** Compare exact ordered records, including rows omitted by a compressor. */
+  sameOutput(previous: ArtifactRecord, current: ArtifactRecord): boolean {
+    if (previous.raw_lines !== current.raw_lines || previous.raw_bytes !== current.raw_bytes) return false;
+    const mismatch = this.db.prepare(`
+      SELECT 1 FROM artifact_lines AS current
+      LEFT JOIN artifact_lines AS previous
+        ON previous.artifact_id = ? AND previous.line_no = current.line_no
+      WHERE current.artifact_id = ?
+        AND (previous.line_no IS NULL OR previous.stream <> current.stream OR previous.text <> current.text)
+      LIMIT 1
+    `).get(previous.id, current.id);
+    return !mismatch;
+  }
+
   getLatestArtifactForCommand(command: string, cwd: string): ArtifactRecord | undefined {
     return this.db
       .prepare(
@@ -256,7 +270,7 @@ export class ArtifactStore {
     return [...this.iterateSearchRows(artifactId, matches, Math.max(0, options.contextLines ?? 2))];
   }
 
-  searchLineNumbers(artifactId: string, query: string, limit: number): number[] {
+  searchLineNumbers(artifactId: string, query: string, limit = -1): number[] {
     const trimmed = query.trim();
     if (!trimmed) return [];
     let matchedLineNos: number[] = [];
