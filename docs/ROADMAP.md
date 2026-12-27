@@ -8,11 +8,29 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Active Milestone
 
-- None currently active.
+### v10.1–v10.3 — Data Safety, Security & Evidence Integrity (Era 11 Milestone 1)
+- **Status:** In Progress
+- **Goal:** Eliminate all 5 P0 blockers (`stdio-bench.ts`, unsafe cache pruning, SCIP-only edit spans, unauthenticated remote HTTP, evidence snapshot collisions) and critical write/transport/lifecycle P1s.
+- **Done when:** All 5 P0s and P1 write/transport/lifecycle defects are closed with non-misleading regression tests and green CI benchmarks.
+- [ ] Phase 1 (v10.1) — Data safety & write integrity: fix cache pruning (`P0-01`), SCIP-only edit spans (`P0-02`), Go multi-var & ambiguous `edit_symbol` (`P1-01`, `P1-03`), and symlink-safe reads (`P1-08`). *(no plan yet)*
+- [ ] Phase 2 (v10.2) — Transport, hook & lifecycle boundaries: enforce remote HTTP auth/host policy (`P0-03`), POSIX process-group `killTree` (`P1-16`), hook permission separation (`P1-17`), strict `--tool-profile` validation (`P1-18`), WAL `busy_timeout` order (`P1-19`), and `hono` security bump. *(no plan yet)*
+- [ ] Phase 3 (v10.3) — Evidence reconstruction & stdio benchmark: fix same-range evidence snapshot collisions (`P0-04`) and `benchmarks/stdio-bench.ts` `isError: true` handling. *(no plan yet)*
 
 ## Upcoming Milestones
 
-- None currently planned.
+### v10.4–v10.6 — Trustworthy Evals, Pagination & Workflows (Era 11 Milestone 2)
+- **Status:** Planned
+- **Depends on:** v10.1–v10.3
+- [ ] Phase 4 (v10.4) — Compaction, pagination & budget integrity: fix 50-match silent cap (`P1-09`), delta comparison (`P1-10`), short-output omission (`P1-11`), 1 MB generic diagnostic blowup (`P1-12`), `evidence_set` `maxChars` (`P1-13`), outline/refs budgets (`P1-14`), and batch footer preservation (`P1-15`).
+- [ ] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor: fix `search-eval.mjs`/`policy-replay.mjs` lexical-mode bug (`P1-21`), `navigation-profile.mjs` TTL/watch bug (`P1-22`), and `engines.node` SQLite floor (`P1-23`).
+- [ ] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`).
+
+### v10.7–v10.9 — Performance, Lifecycle & Fresh GREEN Gate (Era 11 Milestone 3)
+- **Status:** Planned
+- **Depends on:** v10.4–v10.6
+- [ ] Phase 7 (v10.7) — Indexing, DB & session performance: batch N+1 temporal queries (`P2-01`), fix `artifact_lines`/`symbols(parent_id)` indexes (`P2-02`), scope single-file rebinding (`P2-03`), lazy semantic FTS (`P2-04`), bound evidence/lease/daemon state (`P1-20`, `P2-05`, `P2-06`).
+- [ ] Phase 8 (v10.8) — AST, telemetry & integration drift: fix TS `scopedOnly` type refs (`P1-02`), `.gitignore` compiler (`P1-04`), deletion-only caller invalidation (`P1-05`), watch-mode `incrementalIndexing` (`P1-06`), POSIX backslash paths (`P1-07`), `session-state` ordering/types (`P2-07`), batch telemetry (`P2-08`), ledger label (`P2-09`), markdown fences (`P2-10`), and proxy collapse wiring/cleanup (`P2-11`).
+- [ ] Phase 9 (v10.9) — Docs reconciliation & fresh GREEN re-audit: update `docs/ARCHITECTURE.md` to v10+, reconcile `ROADMAP.md` backlog, run unified qualification, and pass fresh `gpt-6.3-astra` full-repo `repo-health` re-audit (`GREEN`: 0 P0, 0 P1).
 
 ## Recently Shipped
 
