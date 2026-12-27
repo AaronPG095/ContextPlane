@@ -118,7 +118,7 @@ Run `npm run bench:nav` to build and run the navigation benchmark's correctness 
 
 Run `node scripts/smoke-tarball.mjs` after building to pack and install the npm package in a temporary directory. It checks CLI exit codes, the MCP handshake and package version, WASM symbol indexing, and exact output recovery with `fetch_chunk`. Pass an output directory to retain `verified.tgz` and its SHA-256 checksum. The publish workflow checks that checksum and publishes the smoke-tested tarball.
 
-CI checks the build on Linux and Windows with Node 22.5.0 and current Node 22. Tests, benchmarks, and the tarball smoke test use current Node 22 on both platforms because Node 22.5.0 lacks FTS5 and falls below Vitest's supported range.
+CI runs the build, tests, and benchmarks on Linux and Windows with Node 22.13.0 and current Node 22. The tarball smoke test uses current Node 22.
 
 ### Streamable HTTP
 

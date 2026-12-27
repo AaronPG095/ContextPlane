@@ -14,7 +14,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Done when:** Phases 4–6 pass regression checks for pagination, response budgets, benchmark accuracy, and the supported Node.js runtime. CI and local qualification pass on a clean build.
 - **Depends on:** v10.1–v10.3
 - [x] Phase 4 (v10.4) — Compaction, pagination & budget integrity: fix 50-match silent cap (`P1-09`), delta comparison (`P1-10`), short-output omission (`P1-11`), 1 MB generic diagnostic blowup (`P1-12`), `evidence_set` `maxChars` (`P1-13`), outline/refs budgets (`P1-14`), and batch footer preservation (`P1-15`). [plan](plans/CGK-Plan-Era11-Phase4-Compaction-Pagination-Budgets-2026-12.plan.md).
-- [ ] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor: fix `search-eval.mjs`/`policy-replay.mjs` lexical-mode bug (`P1-21`), `navigation-profile.mjs` TTL/watch bug (`P1-22`), and `engines.node` SQLite floor (`P1-23`). *(no plan yet)*
+- [x] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor (P1-21, P1-22, P1-23). [plan](plans/CGK-Plan-Era11-Phase5-Trustworthy-Evals-Runtime-Floor-2026-12.plan.md).
 - [ ] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`). *(no plan yet)*
 
 ## Upcoming Milestones
