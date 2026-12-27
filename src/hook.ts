@@ -68,7 +68,6 @@ export function handlePreToolUseHook(rawStdin: string): string | null {
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
-      permissionDecision: 'allow',
       updatedInput: {
         ...inputRecord,
         command: rewrite.command,

@@ -13,7 +13,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Goal:** Eliminate all 5 P0 blockers (`stdio-bench.ts`, unsafe cache pruning, SCIP-only edit spans, unauthenticated remote HTTP, evidence snapshot collisions) and critical write/transport/lifecycle P1s.
 - **Done when:** All 5 P0s and P1 write/transport/lifecycle defects are closed with non-misleading regression tests and green CI benchmarks.
 - [x] Phase 1 (v10.1) — Data safety & write integrity: fix cache pruning (`P0-01`), SCIP-only edit spans (`P0-02`), Go multi-var & ambiguous `edit_symbol` (`P1-01`, `P1-03`), and symlink-safe reads (`P1-08`). [plan](plans/CGK-Plan-Era11-Phase1-Data-Safety-Write-Integrity-2026-12.plan.md).
-- [ ] Phase 2 (v10.2) — Transport, hook & lifecycle boundaries: enforce remote HTTP auth/host policy (`P0-03`), POSIX process-group `killTree` (`P1-16`), hook permission separation (`P1-17`), strict `--tool-profile` validation (`P1-18`), WAL `busy_timeout` order (`P1-19`), and `hono` security bump. *(no plan yet)*
+- [x] Phase 2 (v10.2) — Transport, hook & lifecycle boundaries: enforce remote HTTP auth/host policy (`P0-03`), POSIX process-group `killTree` (`P1-16`), hook permission separation (`P1-17`), strict `--tool-profile` validation (`P1-18`), WAL `busy_timeout` order (`P1-19`), and `hono` security bump. [Plan](plans/CGK-Plan-Era11-Phase2-Transport-Hook-Lifecycle-2026-12.plan.md)
 - [ ] Phase 3 (v10.3) — Evidence reconstruction & stdio benchmark: fix same-range evidence snapshot collisions (`P0-04`) and `benchmarks/stdio-bench.ts` `isError: true` handling. *(no plan yet)*
 
 ## Upcoming Milestones

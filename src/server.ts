@@ -126,6 +126,8 @@ function readPackageVersion(): string {
 export function createGatekeeperServer(
   options: GatekeeperServerOptions = {},
 ): GatekeeperServerInstance {
+  const toolProfile = z.enum(['full', 'compact', 'minimal', 'batch']).default('full')
+    .parse(options.toolProfile === undefined ? process.env.CONTEXTPLANE_TOOL_PROFILE : options.toolProfile);
   const adaptivePolicy = resolveAdaptiveWorkspaceEngineDefaults(options.adaptiveBenchmarkMetrics, {
     optOut: options.adaptiveOptOut,
   });
@@ -137,7 +139,6 @@ export function createGatekeeperServer(
     incrementalIndexing: adaptivePolicy.config.incrementalIndexing,
   });
 
-  const { toolProfile = 'full' } = options;
   const createSession = (readOnly = false, primary = false): McpServer => {
     const { workspace, attach, release } = openSession();
     const id = primary ? options.sessionId?.trim() || newSessionId() : randomUUID();

@@ -157,7 +157,6 @@ describe('handlePreToolUseHook', () => {
     expect(parsed).toEqual({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
-        permissionDecision: 'allow',
         updatedInput: {
           command: 'contextplane run vitest run',
           timeout: 5000,

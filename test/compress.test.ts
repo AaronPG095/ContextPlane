@@ -12,6 +12,18 @@ import { openDatabase } from '../src/store/db.js';
 import { fetchChunk } from '../src/tools/fetch-chunk.js';
 import { runCompact } from '../src/tools/run-compact.js';
 
+it.skipIf(process.platform === 'win32')('kills the process group after the shell exits with inherited pipes', async () => {
+  const kill = vi.spyOn(process, 'kill');
+  try {
+    const result = await runner.runCommand('sleep 4 & exit 0', { timeoutMs: 200 });
+    expect(result.exitCode).toBe(124);
+    expect(result.durationMs).toBeLessThan(2000);
+    expect(kill.mock.calls.some(([pid, signal]) => pid < 0 && signal === 'SIGKILL')).toBe(true);
+  } finally {
+    kill.mockRestore();
+  }
+});
+
 describe('stripAnsi', () => {
   it('strips ANSI CSI/SGR codes and resolves carriage-return progress', () => {
     const raw = '\u001b[31mError\u001b[0m\r\n10%\r50%\r100% Done';

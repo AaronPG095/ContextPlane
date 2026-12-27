@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { request } from 'node:http';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -7,19 +8,22 @@ import { encode } from 'gpt-tokenizer/encoding/o200k_base';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { startHttpServer } from '../src/http/server.js';
 
-async function fixture(token?: string) {
+async function fixture(token?: string, host?: string, readOnly?: boolean) {
   const rootDir = mkdtempSync(join(tmpdir(), 'contextplane-http-'));
   writeFileSync(join(rootDir, 'sample.ts'), 'export function greeting() { return "hello"; }');
-  const server = await startHttpServer({ rootDir, dbPath: ':memory:', port: 0, token });
+  const server = await startHttpServer({
+    rootDir, dbPath: ':memory:', port: 0, token, host, readOnly, allowedHosts: ['127.0.0.1'],
+  });
+  const url = server.url.replace('0.0.0.0', '127.0.0.1');
   const client = new Client({ name: 'http-test', version: '1' });
   const connect = async (authorization?: string) => {
-    const transport = new StreamableHTTPClientTransport(new URL(server.url), {
+    const transport = new StreamableHTTPClientTransport(new URL(url), {
       requestInit: authorization ? { headers: { authorization } } : undefined,
     });
     await client.connect(transport);
     return transport;
   };
-  return { ...server, client, connect, async cleanup() {
+  return { ...server, url, client, connect, async cleanup() {
     await client.close();
     await server.close();
     rmSync(rootDir, { recursive: true, force: true });
@@ -27,6 +31,27 @@ async function fixture(token?: string) {
 }
 
 afterEach(() => vi.unstubAllEnvs());
+
+it.each(['0.0.0.0', '::', 'example.org'])('requires authentication before binding %s', async (host) => {
+  vi.stubEnv('CONTEXTPLANE_HTTP_TOKEN', undefined);
+  await expect(startHttpServer({ host, port: 0 })).rejects.toThrow(/bearer token/);
+});
+
+it.each([undefined, false])('enforces remote host and session policy (readOnly %s)', async (readOnly) => {
+  const app = await fixture('secret', '0.0.0.0', readOnly);
+  onTestFinished(app.cleanup);
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    request(app.url, { headers: { host: 'untrusted.example', authorization: 'Bearer secret' } }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    }).on('error', reject).end();
+  });
+  expect(status).toBe(403);
+  await app.connect('Bearer secret');
+  const names = (await app.client.listTools()).tools.map(tool => tool.name);
+  expect(names.includes('run_compact')).toBe(readOnly === false);
+  expect(names.includes('edit_symbol')).toBe(readOnly === false);
+});
 
 it('initializes on loopback, lists compact tools, calls a workspace tool and deletes the session', async () => {
   vi.stubEnv('CONTEXTPLANE_HTTP_TOKEN', undefined);

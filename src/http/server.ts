@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIPv4, isIPv6 } from 'node:net';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -6,19 +7,33 @@ import { createGatekeeperServer, type GatekeeperServerOptions } from '../server.
 
 interface HttpOptions extends GatekeeperServerOptions {
   host?: string;
+  allowedHosts?: readonly string[];
   port?: number;
   token?: string;
+  readOnly?: boolean;
   idleTimeoutMs?: number;
 }
 
 export async function startHttpServer({
   host = '127.0.0.1',
+  allowedHosts = [],
   port = 3000,
   token = process.env.CONTEXTPLANE_HTTP_TOKEN,
   idleTimeoutMs = Number(process.env.CONTEXTPLANE_HTTP_IDLE_MS ?? 30 * 60 * 1000),
+  readOnly,
   ...options
 }: HttpOptions = {}) {
   if (token !== undefined && !token.trim()) throw new Error('Empty HTTP token');
+  if (!host.trim()) throw new Error('Empty HTTP host');
+  const bindHost = host.toLowerCase() === 'localhost' ? '127.0.0.1' : host;
+  const loopback = bindHost === '::1' || (isIPv4(bindHost) && bindHost.startsWith('127.'));
+  if (!loopback && !token) throw new Error('Non-loopback HTTP listeners require a bearer token');
+  const authorities = new Set([host, ...allowedHosts].map(value =>
+    isIPv6(value) ? '[' + value.toLowerCase() + ']' : value.toLowerCase(),
+  ));
+  if (loopback) {
+    for (const local of ['localhost', '127.0.0.1', '[::1]']) authorities.add(local);
+  }
   const secret = token && Buffer.from(token);
   const workspace = createGatekeeperServer(options);
   const sessions = new Map<string, { transport: StreamableHTTPServerTransport; lastActivity: number }>();
@@ -37,14 +52,8 @@ export async function startHttpServer({
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.url !== '/mcp') return res.writeHead(404).end();
-    // Restrict loopback Host headers to prevent DNS rebinding.
-    const local = req.socket.localAddress;
-    if (local === '127.0.0.1' || local === '::1') {
-      const authority = req.headers.host?.toLowerCase().replace(/:\d+$/, '');
-      if (!authority || !['localhost', '127.0.0.1', '[::1]', host.toLowerCase()].includes(authority)) {
-        return res.writeHead(403).end();
-      }
-    }
+    const authority = req.headers.host?.toLowerCase().replace(/:\d+$/, '');
+    if (!authority || !authorities.has(authority)) return res.writeHead(403).end();
     // This endpoint is for native MCP clients. Reject browser cross-origin access.
     if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) {
       return res.writeHead(403).end();
@@ -67,7 +76,7 @@ export async function startHttpServer({
     }
     if (req.method !== 'POST') return res.writeHead(400).end();
 
-    const session = workspace.createSession();
+    const session = workspace.createSession(readOnly ?? !loopback);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: randomUUID,
       onsessioninitialized: (key) => { sessions.set(key, { transport, lastActivity: Date.now() }); },
@@ -89,7 +98,7 @@ export async function startHttpServer({
     });
   });
   try {
-    server.listen(port, host);
+    server.listen(port, bindHost);
     await once(server, 'listening');
   } catch (error) {
     await workspace.close();
