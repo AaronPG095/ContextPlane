@@ -11,7 +11,7 @@ import { hybridSearch } from './semantic.js';
 import { selectRetrievalPolicy, type RetrievalPolicy } from '../tools/retrieval-policy.js';
 import { federatedImpact } from './federation.js';
 import { QueryMemoCache } from './query-memo.js';
-import { historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
+import { batchMemoryTags, historyDelta, memoryTags, temporalRisk, writeHistory, writeMemory } from './temporal.js';
 
 const STATIC_BINDING_INDEX_VERSION = 4;
 export const AST_INDEX_VERSION = 9;
@@ -175,6 +175,9 @@ export class SymbolStore {
 
   historyDelta(root: string) { return historyDelta(this.db, root); }
   temporalRisk(path: string) { return temporalRisk(this.db, path); }
+  batchMemoryTags(items: readonly { rel_path: string; qualified_name?: string }[]) {
+    return batchMemoryTags(this.db, items);
+  }
   memoryTags(path: string, symbol?: string) { return memoryTags(this.db, path, symbol); }
 
   readSnapshot<T>(read: () => T): T {
@@ -197,7 +200,7 @@ export class SymbolStore {
     const files = this.indexedModules();
     if (files.length === 0) return paths;
     const journal = new DirtyJournal();
-    for (const [index, target] of resolveIndexImports(files)) {
+    for (const [index, target] of resolveIndexImports(files, true)) {
       journal.recordDependency(files[index].rel_path, target);
     }
     const refs = this.db.prepare(`
@@ -221,7 +224,7 @@ export class SymbolStore {
 
       if ('definitions' in changes) {
         const resolved = this.writeDefinitions(changes.definitions);
-        if (resolved) this.finishSnapshot(generation);
+        if (resolved) this.finishSnapshot(generation, [...changes.definitions.keys()]);
         return resolved;
       }
 
@@ -231,8 +234,20 @@ export class SymbolStore {
         ? this.listFilePaths(subtree).filter((path) => !seenPaths.has(path))
         : [];
       // Capture callers before edits or deletions remove their binding targets.
-      const changed = this.onIndexChange ? files.map(file => file.relPath).concat(deleted) : [];
-      if (changed.length) {
+      const changed = files.map(file => normalizeRelPath(file.relPath)).concat(deleted);
+      const full = !subtree && files.length === seenPaths?.size;
+      const globalLanguages = new Set<string>();
+      if (!full && !scip) {
+        // Static language adapters can bind across packages without explicit module edges.
+        for (const path of changed) {
+          const lang = this.getFileMeta(path)?.lang;
+          if (lang && !isTypeScript(lang) && bindingResolverFor(lang)) globalLanguages.add(lang);
+        }
+        for (const { lang } of files) {
+          if (!isTypeScript(lang) && bindingResolverFor(lang)) globalLanguages.add(lang);
+        }
+      }
+      if (changed.length && (!full || this.onIndexChange)) {
         for (const path of this.affectedFiles(changed)) affected.add(path);
       }
       for (const file of files) this.writeFileIndex(file);
@@ -245,18 +260,30 @@ export class SymbolStore {
         for (const path of deleted) remove.run(path);
       }
       if (files.length || deleted.length || scip) {
+        // LSP facts are invalidated across snapshots, including sites outside the edited files.
+        for (const row of this.db.prepare(`
+          SELECT DISTINCT f.rel_path FROM lsp_targets l
+          JOIN symbol_refs r ON r.id = l.ref_id JOIN files f ON f.id = r.file_id
+        `).all()) affected.add(String(row.rel_path));
         this.db.exec(`
           UPDATE symbol_refs SET target_symbol_id = NULL WHERE id IN (SELECT ref_id FROM lsp_targets);
           DELETE FROM lsp_targets;
         `);
-        this.resolveBindings();
-        if (scip) writeScipSnapshot(this.db, scip, AST_INDEX_VERSION);
         // A new module can also resolve previously unbound imports.
-        const rebuiltAll = !subtree && files.length === seenPaths?.size;
-        if (changed.length && files.length && !rebuiltAll) {
+        if (changed.length && files.length && !full) {
           for (const path of this.affectedFiles(changed)) affected.add(path);
         }
-        this.finishSnapshot(generation);
+        const scope = full || scip ? undefined : [...affected];
+        if (scope) {
+          for (const lang of globalLanguages) {
+            for (const row of this.db.prepare('SELECT rel_path FROM files WHERE lang = ?').all(lang)) {
+              scope.push(String(row.rel_path));
+            }
+          }
+        }
+        this.resolveBindings(scope);
+        if (scip) writeScipSnapshot(this.db, scip, AST_INDEX_VERSION);
+        this.finishSnapshot(generation, undefined, scope);
       } else if (mtimes.length || changes.history) {
         this.db.prepare("UPDATE meta SET value = ? WHERE key = 'ast_generation'")
           .run(String(generation + 1));
@@ -287,8 +314,8 @@ export class SymbolStore {
     return this.commitSnapshot(expectedGeneration, { definitions });
   }
 
-  private finishSnapshot(generation: number): void {
-    this.syncCalls();
+  private finishSnapshot(generation: number, refIds?: number[], scope?: string[]): void {
+    this.syncCalls(refIds, scope);
     this.db.prepare("UPDATE meta SET value = ? WHERE key = 'ast_generation'").run(String(generation + 1));
   }
 
@@ -426,32 +453,39 @@ export class SymbolStore {
     }
   }
 
-  private resolveBindings(): void {
+  private resolveBindings(scope?: string[]): void {
     // Keep the original SQLite column names so existing TypeScript snapshots remain readable.
     const files = this.db.prepare('SELECT id, rel_path, lang, ts_exports FROM files').all() as Array<{
       id: number; rel_path: string; lang: string; ts_exports: string | null;
     }>;
     const declarations = this.db.prepare(`
-      SELECT s.id, s.file_id, s.ts_name_offset FROM symbols s
-      WHERE s.ts_name_offset IS NOT NULL AND NOT EXISTS (
+      SELECT s.id, s.ts_name_offset FROM symbols s
+      WHERE s.file_id = ? AND s.ts_name_offset IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM scip_symbols scip WHERE scip.symbol_id = s.id AND scip.added = 1
       )
-    `).all() as Array<{ id: number; file_id: number; ts_name_offset: number }>;
+    `);
     const declarationsByFile = new Map<number, Map<number, number>>();
-    for (const { id, file_id, ts_name_offset } of declarations) {
-      let positions = declarationsByFile.get(file_id);
-      if (!positions) declarationsByFile.set(file_id, positions = new Map());
-      positions.set(ts_name_offset, id);
-    }
     // JavaScript and TypeScript share module resolution while exposing different reference-query policies.
+    const selected = scope && new Set(scope);
+    const needed = new Set(files.filter(file => !selected || selected.has(file.rel_path))
+      .map(file => bindingResolverFor(file.lang)?.prepare));
     const groups = new Map<BindingResolver['prepare'], BindingFile[]>();
     for (const file of files) {
       const resolver = bindingResolverFor(file.lang);
-      if (file.ts_exports === null || !resolver) continue;
+      if (file.ts_exports === null || !resolver || !needed.has(resolver.prepare)) continue;
       const group = groups.get(resolver.prepare) ?? [];
       group.push({
-        path: file.rel_path, lang: file.lang, metadata: JSON.parse(file.ts_exports) as BindingMetadata,
-        declarations: declarationsByFile.get(file.id) ?? new Map(),
+        path: file.rel_path, lang: file.lang,
+        get metadata() { return JSON.parse(file.ts_exports!) as BindingMetadata; },
+        get declarations() {
+          let positions = declarationsByFile.get(file.id);
+          if (!positions) {
+            positions = new Map();
+            for (const row of declarations.all(file.id)) positions.set(Number(row.ts_name_offset), Number(row.id));
+            declarationsByFile.set(file.id, positions);
+          }
+          return positions;
+        },
       });
       groups.set(resolver.prepare, group);
     }
@@ -464,7 +498,8 @@ export class SymbolStore {
     const refs = this.db.prepare(`
       SELECT r.id, r.ts_binding, r.target_symbol_id, f.rel_path, f.lang FROM symbol_refs r
       JOIN files f ON f.id = r.file_id WHERE substr(r.ts_binding, 1, 1) = '{'
-    `).all() as Array<{ id: number; ts_binding: string; target_symbol_id: number | null; rel_path: string; lang: string }>;
+      ${scope ? 'AND r.file_id IN (SELECT id FROM files WHERE rel_path IN (SELECT value FROM json_each(?)))' : ''}
+    `).all(...(scope ? [JSON.stringify(scope)] : [])) as Array<{ id: number; ts_binding: string; target_symbol_id: number | null; rel_path: string; lang: string }>;
     const update = this.db.prepare('UPDATE symbol_refs SET target_symbol_id = ? WHERE id = ?');
     for (const ref of refs) {
       const target = resolvers.get(ref.lang)?.(ref.rel_path, JSON.parse(ref.ts_binding) as BindingTarget) ?? null;
@@ -472,12 +507,27 @@ export class SymbolStore {
     }
   }
 
-  private syncCalls(): void {
-    // Cross-file bindings can change when a different file enters or leaves the snapshot.
-    this.db.exec(`
-      DELETE FROM symbol_calls WHERE NOT EXISTS (
-        SELECT 1 FROM effective_symbol_refs r WHERE r.id = symbol_calls.ref_id AND r.target_symbol_id IS NOT NULL
-      );
+  private syncCalls(refIds?: number[], scope?: string[]): void {
+    // Cascades remove deleted references and declarations. Only surviving changed sites need sync.
+    const filter = refIds ? 'r.id IN (SELECT value FROM json_each(?))' : scope
+      ? 'r.file_id IN (SELECT id FROM files WHERE rel_path IN (SELECT value FROM json_each(?)))'
+      : '1';
+    const params = refIds || scope ? [JSON.stringify(refIds ?? scope)] : [];
+    if (!scope && !refIds) {
+      // Compiler overrides may hide an otherwise valid AST call.
+      this.db.exec(`
+        DELETE FROM symbol_calls WHERE NOT EXISTS (
+          SELECT 1 FROM effective_symbol_refs r WHERE r.id = symbol_calls.ref_id AND r.target_symbol_id IS NOT NULL
+        )
+      `);
+    } else {
+      this.db.prepare(`
+        DELETE FROM symbol_calls WHERE ref_id IN (
+          SELECT r.id FROM symbol_refs r WHERE ${filter} AND r.target_symbol_id IS NULL
+        )
+      `).run(...params);
+    }
+    this.db.prepare(`
       INSERT INTO symbol_calls (ref_id, caller_symbol_id, callee_symbol_id)
       SELECT r.id, (
         SELECT s.id FROM symbols s
@@ -486,10 +536,10 @@ export class SymbolStore {
         ORDER BY s.ts_end_offset - s.ts_start_offset, s.id LIMIT 1
       ), r.target_symbol_id
       FROM effective_symbol_refs r LEFT JOIN symbol_calls c ON c.ref_id = r.id
-      WHERE r.call_offset IS NOT NULL AND r.target_symbol_id IS NOT NULL
+      WHERE ${filter} AND r.call_offset IS NOT NULL AND r.target_symbol_id IS NOT NULL
         AND c.callee_symbol_id IS NOT r.target_symbol_id
-      ON CONFLICT(ref_id) DO UPDATE SET callee_symbol_id = excluded.callee_symbol_id;
-    `);
+      ON CONFLICT(ref_id) DO UPDATE SET callee_symbol_id = excluded.callee_symbol_id
+    `).run(...params);
   }
 
   pruneDeletedFiles(existingRelPaths: Set<string>): number {

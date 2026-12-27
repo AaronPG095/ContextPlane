@@ -81,22 +81,52 @@ export function writeMemory(db: DatabaseSync, id: number, path: string, source: 
 }
 
 export function memoryTags(db: DatabaseSync, path: string, symbol?: string): string {
-  const { churn, coupled } = temporalRisk(db, path);
-  const tags: string[] = [];
-  if (churn >= 5) tags.push('churn:high');
-  else if (churn >= 2) tags.push('churn:medium');
-  if (coupled) tags.push('coupled:' + coupled.changes);
-  const docs = db.prepare(`
-    SELECT DISTINCT tag FROM memory_links
-    WHERE target = ? OR target IN (
-      SELECT qualified_name FROM symbols WHERE file_id = (SELECT id FROM files WHERE rel_path = ?)
-        AND (? IS NULL OR qualified_name = ?)
-      UNION ALL
-      SELECT ? || '#' || qualified_name FROM symbols WHERE file_id = (SELECT id FROM files WHERE rel_path = ?)
-        AND (? IS NULL OR qualified_name = ?)
+  return batchMemoryTags(db, [{ rel_path: path, qualified_name: symbol }])[0];
+}
+
+export function batchMemoryTags(db: DatabaseSync, items: readonly { rel_path: string; qualified_name?: string }[]) {
+  if (!items.length) return [];
+  const paths = [...new Set(items.map(item => item.rel_path))];
+  const risk = new Map<string, string>();
+  const rows = db.prepare(`
+    WITH requested AS (SELECT value AS path FROM json_each(?)),
+    pairs AS (
+      SELECT a.path, b.path AS other, count(*) AS changes
+      FROM requested q CROSS JOIN git_changes a ON a.path = q.path AND a.couple = 1
+      JOIN git_changes b ON b.revision = a.revision AND b.couple = 1 AND b.path <> a.path
+      JOIN files f ON f.rel_path = b.path
+      GROUP BY a.path, b.path HAVING count(*) >= 2
     )
-    ORDER BY tag LIMIT 4
-  `).all(path, path, symbol ?? null, symbol ?? null, path, path, symbol ?? null, symbol ?? null);
-  for (const row of docs) tags.push(String(row.tag));
-  return tags.map(tag => ' [' + tag + ']').join('');
+    SELECT q.path, (SELECT count(*) FROM git_changes WHERE path = q.path) AS churn,
+      (SELECT max(changes) FROM pairs WHERE path = q.path) AS coupled
+    FROM requested q
+  `).all(JSON.stringify(paths));
+  for (const row of rows) {
+    const churn = Number(row.churn);
+    const tag = churn >= 5 ? ' [churn:high]' : churn >= 2 ? ' [churn:medium]' : '';
+    risk.set(String(row.path), tag + (row.coupled ? ' [coupled:' + row.coupled + ']' : ''));
+  }
+
+  const tags = items.map(item => risk.get(item.rel_path) ?? '');
+  const docs = db.prepare(`
+    WITH requested AS (
+      SELECT key AS idx, json_extract(value, '$.rel_path') AS path,
+        json_extract(value, '$.qualified_name') AS name FROM json_each(?)
+    ), names AS (
+      SELECT q.idx, q.path, s.qualified_name FROM requested q
+      JOIN files f ON f.rel_path = q.path JOIN symbols s ON s.file_id = f.id
+      WHERE q.name IS NULL OR s.qualified_name = q.name
+    ), targets AS (
+      SELECT idx, path AS target FROM requested
+      UNION ALL SELECT idx, qualified_name FROM names
+      UNION ALL SELECT idx, path || '#' || qualified_name FROM names
+    ), matches AS (
+      SELECT DISTINCT t.idx, m.tag FROM targets t CROSS JOIN memory_links m ON m.target = t.target
+    )
+    SELECT idx, tag FROM (
+      SELECT idx, tag, row_number() OVER (PARTITION BY idx ORDER BY tag) AS rank FROM matches
+    ) WHERE rank <= 4 ORDER BY idx, tag
+  `).all(JSON.stringify(items.map(({ rel_path, qualified_name }) => ({ rel_path, qualified_name }))));
+  for (const row of docs) tags[Number(row.idx)] += ' [' + row.tag + ']';
+  return tags;
 }

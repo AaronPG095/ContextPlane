@@ -106,3 +106,15 @@ describe('WorkingSetBus', () => {
     expect(bus.getLease('one')?.expiresAt).toBe(Date.now() + 10);
   });
 });
+
+it('expires individual leases immediately and sweeps abandoned keys periodically', () => {
+  let now = 0;
+  const bus = new WorkingSetBus(() => now);
+  bus.acquireLease('abandoned', 'a', 1);
+  bus.acquireLease('short', 'a', 1);
+  now = 1;
+  expect(bus.renewLease('short', 'a', 10)).toBe(false);
+  now = 60_000;
+  bus.acquireLease('new', 'b', 10);
+  expect(bus['leases'].has('abandoned')).toBe(false);
+});

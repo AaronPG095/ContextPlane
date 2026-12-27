@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SESSION_HISTORY_LIMIT } from '../src/evidence/manifest.js';
 import { ReceiptStore } from '../src/store/receipt-store.js';
 import { countExactTokens } from '../src/budget/token-counter.js';
 import {
@@ -240,4 +241,16 @@ test('focused search preserves small previews and prioritizes complete matches o
   expect(engine.focusSearch('id', 1, large, 'preview')).toBe('preview\n' + large);
   expect(engine.focusSearch('id', 1, 'match', large)).toBe('[search preview omitted; use fetch_chunk]\nmatch');
   expect(engine.focusSearch('id', 1, large, large)).toBe('[search preview omitted; use fetch_chunk]\n' + large);
+});
+
+test('evicts old candidate snapshots while retaining recent delta bases', () => {
+  const engine = create();
+  const deliver = (id: string) => engine.assemble('author', 'lookup', [{ ...item, id }], 4096).selected[0].delivery;
+  try {
+    for (let i = 0; i <= SESSION_HISTORY_LIMIT; i++) deliver(String(i));
+    expect(deliver(String(SESSION_HISTORY_LIMIT)).kind).toBe('delta');
+    expect(deliver('0').kind).toBe('full');
+  } finally {
+    engine.dispose();
+  }
 });

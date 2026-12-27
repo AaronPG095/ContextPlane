@@ -7,7 +7,7 @@ import { UnifiedContextEngine, applyEvidenceDelta } from '../src/engine/context-
 import { ReceiptStore } from '../src/store/receipt-store.js';
 import { describe, expect, it } from 'vitest';
 import {
-  clearSessionManifest, detectOverlap, getSessionManifest, recordEvidence,
+  SESSION_HISTORY_LIMIT, clearSessionManifest, detectOverlap, getSessionManifest, recordEvidence,
 } from '../src/evidence/manifest.js';
 
 const range = { source: 'src/a.ts', revision: 'r1', startLine: 3, endLine: 7 };
@@ -134,4 +134,19 @@ describe('persistent continuity', () => {
     open(engine => engine.invalidate(item.source));
     open(engine => expect(send(engine).kind).toBe('full'));
   });
+});
+
+it('retains only recent receipts and refreshes reused entries', () => {
+  const session = 'bounded-history';
+  const first = recordEvidence(session, range);
+  for (let revision = 1; revision < SESSION_HISTORY_LIMIT; revision++) {
+    recordEvidence(session, { ...range, revision });
+  }
+  recordEvidence(session, range);
+  recordEvidence(session, { ...range, revision: SESSION_HISTORY_LIMIT });
+  const retained = getSessionManifest(session);
+  expect(retained).toHaveLength(SESSION_HISTORY_LIMIT);
+  expect(retained).toContain(first);
+  expect(retained.some(receipt => receipt.revision === 1)).toBe(false);
+  clearSessionManifest(session);
 });

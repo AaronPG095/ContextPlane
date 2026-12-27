@@ -27,10 +27,21 @@ export class WorkingSetBus {
     return this.deliverForAgent(agent, payload, revision, known === false);
   }
 
-  private expire(now: number): void {
-    for (const [key, lease] of this.leases) {
-      if (lease.expiresAt <= now) this.leases.delete(key);
+  private nextSweep = 0;
+
+  private live(key: string, now: number): EditLease | undefined {
+    const lease = this.leases.get(key);
+    if (lease && lease.expiresAt <= now) {
+      this.leases.delete(key);
+      return;
     }
+    return lease;
+  }
+
+  private sweep(now: number): void {
+    if (now < this.nextSweep) return;
+    this.nextSweep = now + 60_000;
+    for (const key of this.leases.keys()) this.live(key, now);
   }
 
   /** The current owner can renew a lease without releasing it first. */
@@ -47,8 +58,8 @@ export class WorkingSetBus {
     const now = this.now();
     const expiresAt = now + ttlMs;
     if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || !Number.isSafeInteger(expiresAt)) return false;
-    this.expire(now);
-    const current = this.leases.get(symbolKey);
+    this.sweep(now);
+    const current = this.live(symbolKey, now);
     if (current ? current.agentId !== agentId : requireOwner) return false;
     // Renewals preserve lease identity. Release and reacquisition must invalidate pending transfers.
     if (current) current.expiresAt = expiresAt;
@@ -67,9 +78,8 @@ export class WorkingSetBus {
     if (!from.trim() || !to.trim() || from === to || !keys.length || new Set(keys).size !== keys.length) {
       throw new Error('Invalid handoff agents or targets');
     }
-    this.expire(now);
     const held = keys.map(key => {
-      const lease = this.leases.get(key);
+      const lease = this.live(key, now);
       if (!lease || lease.agentId !== from) throw new Error(`Lease conflict: ${key}`);
       return lease;
     });
@@ -78,9 +88,8 @@ export class WorkingSetBus {
       const acceptedAt = this.now();
       const expiresAt = acceptedAt + ttlMs;
       if (acceptedAt >= deadline || !Number.isSafeInteger(expiresAt)) throw new Error('Expired handoff');
-      this.expire(acceptedAt);
       for (const lease of held) {
-        if (this.leases.get(lease.symbolKey) !== lease) throw new Error(`Lease conflict: ${lease.symbolKey}`);
+        if (this.live(lease.symbolKey, acceptedAt) !== lease) throw new Error(`Lease conflict: ${lease.symbolKey}`);
       }
       const known = recordDelivery?.();
       for (const { symbolKey } of held) {
@@ -91,19 +100,18 @@ export class WorkingSetBus {
   }
 
   getLease(symbolKey: string): EditLease | undefined {
-    this.expire(this.now());
-    const lease = this.leases.get(symbolKey);
+    const lease = this.live(symbolKey, this.now());
     return lease && { ...lease };
   }
 
   releaseLease(symbolKey: string, agentId: string): boolean {
-    this.expire(this.now());
-    if (this.leases.get(symbolKey)?.agentId !== agentId) return false;
+    if (this.live(symbolKey, this.now())?.agentId !== agentId) return false;
     return this.leases.delete(symbolKey);
   }
 
   listLeases(): EditLease[] {
-    this.expire(this.now());
+    const now = this.now();
+    for (const key of this.leases.keys()) this.live(key, now);
     return Array.from(this.leases.values(), lease => ({ ...lease }));
   }
 }

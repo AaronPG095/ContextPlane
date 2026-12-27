@@ -37,27 +37,32 @@ export interface LanguageIndexAdapter extends BindingResolver {
   createCacheKey?(rootDir: string): (path: string) => string | undefined;
   extractSymbols?(root: Parser.SyntaxNode, lines: string[], symbols: SymbolInput[], addRef: AddRef): void;
   extract(root: Parser.SyntaxNode, lines: string[], refs: SymbolRefInput[], symbols: SymbolInput[], cacheKey?: string): BindingMetadata;
-  resolveImports?(files: ImportFile[]): Array<[number, string]>;
+  resolveImports?(files: ImportFile[], includeAmbiguous?: boolean): Array<[number, string]>;
 }
 
 const typeScript: LanguageIndexAdapter = {
   languages: ['typescript', 'tsx'],
   declarationQueries: true,
   extract: extractTypeScriptBindings,
-  resolveImports(files) {
+  resolveImports(files, includeAmbiguous) {
     const typed = new Set(files.filter((file) => isTypeScript(file.lang)).map((file) => file.rel_path));
     const resolve = createRelativeModuleResolver(typed, new Set(files.map((file) => file.rel_path)));
     return files.flatMap((file, index) => {
       if (!file.imports) return [];
       return (JSON.parse(file.imports) as string[]).flatMap((source): Array<[number, string]> => {
         const paths = resolve(file.rel_path, source, file.lang === 'javascript');
-        return paths.length === 1 ? [[index, paths[0]]] : [];
+        return includeAmbiguous || paths.length === 1 ? paths.map(path => [index, path]) : [];
       });
     });
   },
   prepare(files, paths) {
-    const resolve = createTypeScriptResolver(new Map(files.flatMap((file) => 'named' in file.metadata
-      ? [[file.path, { exports: file.metadata, declarations: file.declarations }] as const] : [])), paths);
+    const resolve = createTypeScriptResolver(new Map(files.map(file => {
+      let metadata: TypeScriptExports | undefined;
+      return [file.path, {
+        get exports() { return metadata ??= file.metadata as TypeScriptExports; },
+        get declarations() { return file.declarations; },
+      }];
+    })), paths);
     return (from, target) => typeof target === 'number' || !('tiers' in target) ? resolve(from, target) : null;
   },
 };
@@ -85,7 +90,7 @@ export function invalidatesLanguageIndex(path: string): boolean {
   return adapters.some((adapter) => adapter.invalidatesOn?.(path));
 }
 
-export function resolveIndexImports(files: ImportFile[]): Array<[number, string]> {
+export function resolveIndexImports(files: ImportFile[], includeAmbiguous = false): Array<[number, string]> {
   const resolvers = new Set(adapters.map((adapter) => adapter.resolveImports));
-  return [...resolvers].flatMap((resolve) => resolve?.(files) ?? []);
+  return [...resolvers].flatMap((resolve) => resolve?.(files, includeAmbiguous) ?? []);
 }

@@ -13,7 +13,7 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Goal:** Improve indexing and session performance, bound resource use, and resolve AST and integration defects.
 - **Done when:** Phases 7–9 pass regression checks, documentation matches the release, qualification passes, and a fresh audit reports zero P0 and P1 findings.
 - **Depends on:** v10.4–v10.6
-- [ ] Phase 7 (v10.7) — Indexing, DB & session performance: batch N+1 temporal queries (`P2-01`), fix `artifact_lines`/`symbols(parent_id)` indexes (`P2-02`), scope single-file rebinding (`P2-03`), lazy semantic FTS (`P2-04`), bound evidence/lease/daemon state (`P1-20`, `P2-05`, `P2-06`). *(no plan yet)*
+- [x] Phase 7 (v10.7) — Indexing, DB & session performance: batch N+1 temporal queries (`P2-01`), fix `artifact_lines`/`symbols(parent_id)` indexes (`P2-02`), scope single-file rebinding (`P2-03`), lazy semantic FTS (`P2-04`), bound evidence/lease/daemon state (`P1-20`, `P2-05`, `P2-06`). [plan](plans/CGK-Plan-Era11-Phase7-Indexing-DB-Session-Perf-2026-12.plan.md).
 - [ ] Phase 8 (v10.8) — AST, telemetry & integration drift: fix TS `scopedOnly` type refs (`P1-02`), `.gitignore` compiler (`P1-04`), deletion-only caller invalidation (`P1-05`), watch-mode `incrementalIndexing` (`P1-06`), POSIX backslash paths (`P1-07`), `session-state` ordering/types (`P2-07`), batch telemetry (`P2-08`), ledger label (`P2-09`), markdown fences (`P2-10`), and proxy collapse wiring/cleanup (`P2-11`). *(no plan yet)*
 - [ ] Phase 9 (v10.9) — Docs reconciliation & fresh GREEN re-audit: update `docs/ARCHITECTURE.md` to v10+, reconcile `ROADMAP.md` backlog, run unified qualification, and pass fresh `gpt-6.3-astra` full-repo `repo-health` re-audit (`GREEN`: 0 P0, 0 P1). *(no plan yet)*
 

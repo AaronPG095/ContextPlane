@@ -186,8 +186,9 @@ export function repoMap(
       return result;
     }
     const renderStarted = performance.now();
+    const tags = store.batchMemoryTags(hits);
     const lines = hits.map(
-      (h) => `${h.rel_path}:L${h.start_line} [${h.kind}] ${h.qualified_name}${store.memoryTags(h.rel_path, h.qualified_name)} — ${h.signature}`,
+      (h, i) => `${h.rel_path}:L${h.start_line} [${h.kind}] ${h.qualified_name}${tags[i]} — ${h.signature}`,
     );
     const { content, included } = budgetRows(
       lines, 0, (count) => `... (+${count} more hits; narrow query or path)`,
@@ -253,14 +254,15 @@ export function repoMap(
   const selected = filtered.slice(0, limit);
   const omittedCount = filtered.length - selected.length;
 
-  const lines = selected.map((entry) => {
+  const tags = store.batchMemoryTags(selected);
+  const lines = selected.map((entry, i) => {
     const syms = entry.symbols
       .slice(0, maxSyms)
       .map((s) => `${s.kind} ${s.name}`);
     const more =
       entry.symbols.length > maxSyms ? `, +${entry.symbols.length - maxSyms} more` : '';
     const symText = syms.length > 0 ? `: ${syms.join(', ')}${more}` : '';
-    return `${entry.rel_path} (${entry.line_count}L)${store.memoryTags(entry.rel_path)}${symText}`;
+    return `${entry.rel_path} (${entry.line_count}L)${tags[i]}${symText}`;
   });
 
   const { content, included } = budgetRows(

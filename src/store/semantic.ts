@@ -37,29 +37,31 @@ function features(text: string): string[] {
     .map(word => concepts.get(word) ?? word))];
 }
 
-/** Install the concept index and backfill existing databases once, inside the schema transaction. */
-export function initializeSemanticIndex(db: DatabaseSync): void {
-  db.function('semantic_features_v1', { deterministic: true }, value => features(String(value)).join(' '));
-  const exists = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'symbol_concepts_v1'").get();
-  db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_symbols_qualified_name ON symbols(qualified_name);
-    CREATE VIRTUAL TABLE IF NOT EXISTS symbol_concepts_v1 USING fts5(identifier, signature, docstring);
-    CREATE TRIGGER IF NOT EXISTS symbol_concepts_ai AFTER INSERT ON symbols BEGIN
-      INSERT INTO symbol_concepts_v1(rowid, identifier, signature, docstring)
-      VALUES (new.id, semantic_features_v1(new.qualified_name),
-        semantic_features_v1(new.signature), semantic_features_v1(new.docstring));
-    END;
-    CREATE TRIGGER IF NOT EXISTS symbol_concepts_ad AFTER DELETE ON symbols BEGIN
-      DELETE FROM symbol_concepts_v1 WHERE rowid = old.id;
-    END;
-  `);
-  if (!exists) {
+/** Track changed IDs cheaply between hybrid queries, including writes from lexical connections. */
+function refreshSemanticIndex(db: DatabaseSync): void {
+  const ready = () => db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'concept_changes'").get();
+  if (ready() && !db.prepare('SELECT 1 FROM concept_changes LIMIT 1').get()) return;
+  if (!ready()) {
     db.exec(`
-      INSERT INTO symbol_concepts_v1(rowid, identifier, signature, docstring)
-      SELECT id, semantic_features_v1(qualified_name), semantic_features_v1(signature),
-        semantic_features_v1(docstring) FROM symbols
+      CREATE VIRTUAL TABLE symbol_concepts_v1 USING fts5(identifier, signature, docstring);
+      CREATE TABLE concept_changes (id INTEGER PRIMARY KEY);
+      CREATE TRIGGER concept_insert AFTER INSERT ON symbols BEGIN
+        INSERT OR IGNORE INTO concept_changes VALUES (new.id);
+      END;
+      CREATE TRIGGER concept_delete AFTER DELETE ON symbols BEGIN
+        INSERT OR IGNORE INTO concept_changes VALUES (old.id);
+      END;
+      INSERT INTO concept_changes SELECT id FROM symbols;
     `);
   }
+  db.function('semantic_features_v1', { deterministic: true }, value => features(String(value)).join(' '));
+  db.exec(`
+    DELETE FROM symbol_concepts_v1 WHERE rowid IN (SELECT id FROM concept_changes);
+    INSERT INTO symbol_concepts_v1(rowid, identifier, signature, docstring)
+    SELECT s.id, semantic_features_v1(s.qualified_name), semantic_features_v1(s.signature),
+      semantic_features_v1(s.docstring) FROM concept_changes c CROSS JOIN symbols s ON s.id = c.id;
+    DELETE FROM concept_changes;
+  `);
 }
 
 /** Sparse unit-length embedding of identifier, signature and documentation features. */
@@ -135,6 +137,7 @@ export function hybridSearch(
   const alreadyInTransaction = db.isTransaction;
   const missing = new Map<number, string>();
   const hits = withTransaction(db, 'read', () => {
+    if (queryFeatures.length) refreshSemanticIndex(db);
     const exact = db.prepare(`
       SELECT ${columns} FROM symbols s JOIN files f ON f.id = s.file_id
       WHERE (s.qualified_name = ? OR s.name = ?) ${scope}
@@ -151,7 +154,7 @@ export function hybridSearch(
     `).all(match, ...scopeParams, RRF_WINDOW) as unknown as Candidate[];
 
     const related: Array<{ hit: Candidate; score: number }> = [];
-    if (queryFeatures.length > 0 && db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'symbol_concepts_v1'").get()) {
+    if (queryFeatures.length) {
       const hasCache = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'symbol_embeddings_v1'").get();
       const conceptMatch = queryFeatures.map(([key]) => buildSafeFtsQuery(key)).join(' OR ');
       const rows = db.prepare(`

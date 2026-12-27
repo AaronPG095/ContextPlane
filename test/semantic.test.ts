@@ -162,3 +162,19 @@ describe('hybrid symbol retrieval', () => {
     }
   });
 });
+
+it('defers concept creation and refreshes changed IDs after lexical writes', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const lexical = new SymbolStore(db);
+    const hybrid = new SymbolStore(db, true);
+    saveSymbol(lexical, 'a.ts', 'verifyCredentials');
+    lexical.searchSymbols('authentication');
+    expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'symbol_concepts_v1'").get()).toBeUndefined();
+    expect(hybrid.searchSymbols('authentication')[0].qualified_name).toBe('verifyCredentials');
+    saveSymbol(lexical, 'a.ts', 'verifyChecksum');
+    expect(hybrid.searchSymbols('authentication')).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
