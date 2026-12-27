@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { ReceiptStore } from '../store/receipt-store.js';
 import { normalizeRelPath } from '../store/symbols.js';
-import { getSessionManifest, recordEvidence, type Evidence, type EvidenceReceipt } from './manifest.js';
+import { getSessionReceipt, recordEvidence, type Evidence, type EvidenceReceipt } from './manifest.js';
 
 // Copy runs use zero-based line offsets into the original text.
 type Hunk = string | { start: number; count: number };
@@ -63,8 +63,8 @@ export function rememberHandoff(sessionId: string, agent: string,
   entries: readonly { item: string; receipt: EvidenceReceipt; text: string }[], store?: ReceiptStore) {
   const matches = store?.rememberMany(agent, entries.map(({ item, receipt, text }) =>
     ({ item, receipt, hash: hash(text) })));
-  return entries.map(({ receipt, text }, i) => {
-    const local = recordEvidence(sessionId, receipt);
+  return entries.map(({ item, receipt, text }, i) => {
+    const local = recordEvidence(sessionId, receipt, item);
     snapshots.set(local, text);
     return { receipt: local, text, known: matches?.[i] };
   });
@@ -72,12 +72,12 @@ export function rememberHandoff(sessionId: string, agent: string,
 
 export function deliverWithDeltaFallback(
   sessionId: string,
-  candidate: Evidence & { text: string },
+  candidate: Evidence & { text: string; id?: string },
   manifest: readonly EvidenceReceipt[],
   persistence?: { store: ReceiptStore; agent: string; item: string },
 ) {
   const source = normalizeRelPath(candidate.source);
-  const live = new Map(getSessionManifest(sessionId).map(r => [r.id, r]));
+  const candidateId = candidate.id ?? persistence?.item;
   let prior: EvidenceReceipt | undefined;
   for (let i = manifest.length - 1; i >= 0; i--) {
     const r = manifest[i];
@@ -86,8 +86,8 @@ export function deliverWithDeltaFallback(
       break;
     }
   }
-  const base = prior && live.get(prior.id);
-  const receipt = recordEvidence(sessionId, candidate);
+  const base = prior && getSessionReceipt(sessionId, prior.id, candidateId);
+  const receipt = recordEvidence(sessionId, candidate, candidateId);
   const text = candidate.text;
   const existing = snapshots.get(receipt);
   const digest = persistence && hash(text);

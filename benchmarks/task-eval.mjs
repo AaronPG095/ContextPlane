@@ -3,6 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createGatekeeperServer } from '../src/server.ts';
 import { UnifiedContextEngine, passesContextBenchmark } from '../src/engine/context-engine.ts';
 import { calibrateEstimator, countExactTokens } from '../src/budget/token-counter.ts';
+import { AST_INDEX_VERSION } from '../src/store/symbols.ts';
 import { compressSearch } from '../src/compress/rules/search.ts';
 const jsonTokens = value => countExactTokens(JSON.stringify(value));
 
@@ -72,7 +73,7 @@ const assembly = results.map(({ category, retry }) => {
 // Cold, independent MCP sessions on the repository. Include complete tool results
 // (including artifact handles) and both sides of any recovery call.
 const cases = [
-  ['lookup', 'export', 'AST_INDEX_VERSION', ['export const AST_INDEX_VERSION = 8;']],
+  ['lookup', 'export', 'AST_INDEX_VERSION', [`export const AST_INDEX_VERSION = ${AST_INDEX_VERSION};`]],
   ['debugging', 'throw', 'Oversized', ['Oversized LSP header', '8192']],
   ['impact-analysis', 'import', 'ReceiptStore', ['src/engine/context-engine.ts', 'src/evidence/delta.ts']],
   ['edit', 'const', 'MAX_PER_FILE', ['src/compress/rules/search.ts', 'const MAX_PER_FILE = 5;']],

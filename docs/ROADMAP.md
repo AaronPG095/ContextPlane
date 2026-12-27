@@ -4,26 +4,20 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v10.0 (Era 10 complete).
+- **Latest shipped:** v10.3 (Era 11 Milestone 1 complete).
 
 ## Active Milestone
 
-### v10.1–v10.3 — Data Safety, Security & Evidence Integrity (Era 11 Milestone 1)
+### v10.4–v10.6 — Trustworthy Evals, Pagination & Workflows (Era 11 Milestone 2)
 - **Status:** In Progress
-- **Goal:** Eliminate all 5 P0 blockers (`stdio-bench.ts`, unsafe cache pruning, SCIP-only edit spans, unauthenticated remote HTTP, evidence snapshot collisions) and critical write/transport/lifecycle P1s.
-- **Done when:** All 5 P0s and P1 write/transport/lifecycle defects are closed with non-misleading regression tests and green CI benchmarks.
-- [x] Phase 1 (v10.1) — Data safety & write integrity: fix cache pruning (`P0-01`), SCIP-only edit spans (`P0-02`), Go multi-var & ambiguous `edit_symbol` (`P1-01`, `P1-03`), and symlink-safe reads (`P1-08`). [plan](plans/CGK-Plan-Era11-Phase1-Data-Safety-Write-Integrity-2026-12.plan.md).
-- [x] Phase 2 (v10.2) — Transport, hook & lifecycle boundaries: enforce remote HTTP auth/host policy (`P0-03`), POSIX process-group `killTree` (`P1-16`), hook permission separation (`P1-17`), strict `--tool-profile` validation (`P1-18`), WAL `busy_timeout` order (`P1-19`), and `hono` security bump. [Plan](plans/CGK-Plan-Era11-Phase2-Transport-Hook-Lifecycle-2026-12.plan.md)
-- [ ] Phase 3 (v10.3) — Evidence reconstruction & stdio benchmark: fix same-range evidence snapshot collisions (`P0-04`) and `benchmarks/stdio-bench.ts` `isError: true` handling. *(no plan yet)*
+- **Goal:** Close pagination, response-budget, benchmark-integrity, workflow, and Node.js runtime-floor defects.
+- **Done when:** Phases 4–6 pass regression checks for pagination, response budgets, benchmark accuracy, and the supported Node.js runtime. CI and local qualification pass on a clean build.
+- **Depends on:** v10.1–v10.3
+- [ ] Phase 4 (v10.4) — Compaction, pagination & budget integrity: fix 50-match silent cap (`P1-09`), delta comparison (`P1-10`), short-output omission (`P1-11`), 1 MB generic diagnostic blowup (`P1-12`), `evidence_set` `maxChars` (`P1-13`), outline/refs budgets (`P1-14`), and batch footer preservation (`P1-15`). *(no plan yet)*
+- [ ] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor: fix `search-eval.mjs`/`policy-replay.mjs` lexical-mode bug (`P1-21`), `navigation-profile.mjs` TTL/watch bug (`P1-22`), and `engines.node` SQLite floor (`P1-23`). *(no plan yet)*
+- [ ] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`). *(no plan yet)*
 
 ## Upcoming Milestones
-
-### v10.4–v10.6 — Trustworthy Evals, Pagination & Workflows (Era 11 Milestone 2)
-- **Status:** Planned
-- **Depends on:** v10.1–v10.3
-- [ ] Phase 4 (v10.4) — Compaction, pagination & budget integrity: fix 50-match silent cap (`P1-09`), delta comparison (`P1-10`), short-output omission (`P1-11`), 1 MB generic diagnostic blowup (`P1-12`), `evidence_set` `maxChars` (`P1-13`), outline/refs budgets (`P1-14`), and batch footer preservation (`P1-15`).
-- [ ] Phase 5 (v10.5) — Trustworthy benchmarks & runtime floor: fix `search-eval.mjs`/`policy-replay.mjs` lexical-mode bug (`P1-21`), `navigation-profile.mjs` TTL/watch bug (`P1-22`), and `engines.node` SQLite floor (`P1-23`).
-- [ ] Phase 6 (v10.6) — Unified qualification, workflows & clean build: align `package.json`/`ci.yml`/`smoke-tarball.mjs`, fix absent `scripts/ticket.mjs`/`scripts/sync.mjs` refs in `.github/workflows/ticket-done.yml`, `scripts/sync-repos.ps1`, `scripts/hooks/adw-hook.mjs`, add test typecheck (`P2-12`), and clean `dist/` staging (`P2-13`).
 
 ### v10.7–v10.9 — Performance, Lifecycle & Fresh GREEN Gate (Era 11 Milestone 3)
 - **Status:** Planned
@@ -33,6 +27,14 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - [ ] Phase 9 (v10.9) — Docs reconciliation & fresh GREEN re-audit: update `docs/ARCHITECTURE.md` to v10+, reconcile `ROADMAP.md` backlog, run unified qualification, and pass fresh `gpt-6.3-astra` full-repo `repo-health` re-audit (`GREEN`: 0 P0, 0 P1).
 
 ## Recently Shipped
+
+### v10.1–v10.3 — Data Safety, Security & Evidence Integrity (Era 11 Milestone 1)
+- **Status:** Shipped
+- **Goal:** Eliminate all 5 P0 blockers (`stdio-bench.ts`, unsafe cache pruning, SCIP-only edit spans, unauthenticated remote HTTP, evidence snapshot collisions) and critical write/transport/lifecycle P1s.
+- **Done when:** All 5 P0s and P1 write/transport/lifecycle defects are closed with non-misleading regression tests and green CI benchmarks.
+- [x] Phase 1 (v10.1) — Data safety & write integrity: fix cache pruning (`P0-01`), SCIP-only edit spans (`P0-02`), Go multi-var & ambiguous `edit_symbol` (`P1-01`, `P1-03`), and symlink-safe reads (`P1-08`). [plan](plans/CGK-Plan-Era11-Phase1-Data-Safety-Write-Integrity-2026-12.plan.md).
+- [x] Phase 2 (v10.2) — Transport, hook & lifecycle boundaries: enforce remote HTTP auth/host policy (`P0-03`), POSIX process-group `killTree` (`P1-16`), hook permission separation (`P1-17`), strict `--tool-profile` validation (`P1-18`), WAL `busy_timeout` order (`P1-19`), and `hono` security bump. [Plan](plans/CGK-Plan-Era11-Phase2-Transport-Hook-Lifecycle-2026-12.plan.md)
+- [x] Phase 3 (v10.3) — Evidence reconstruction & stdio benchmark: fix same-range evidence snapshot collisions (`P0-04`) and `benchmarks/stdio-bench.ts` `isError: true` handling. [plan](plans/CGK-Plan-Era11-Phase3-Evidence-And-Stdio-Bench-2026-12.plan.md).
 
 ### v9.7–v10.0 — Scale, Autonomy & v10.0 Release (Era 10 Milestone 3)
 - **Status:** Shipped

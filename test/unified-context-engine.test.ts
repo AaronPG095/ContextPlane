@@ -20,6 +20,28 @@ const item: ContextCandidate = {
 const updated = { ...item, revision: 2, text: '// value\nconst value = 2;' };
 const create = () => UnifiedContextEngine.create({ enabled: true })!;
 
+test('same-range candidates retain independent delta bases within one session', () => {
+  const engine = create();
+  const other = { ...item, id: 'other', text: '// other\nconst other = 3;' };
+  const deliver = (candidate: ContextCandidate) =>
+    engine.assemble('author', 'lookup', [candidate], 4096).selected[0].delivery;
+  try {
+    const first = deliver(item);
+    const second = deliver(other);
+    expect(first.kind).toBe('full');
+    expect(second.kind).toBe('full');
+    expect(second.receipt.id).toBe(first.receipt.id);
+    for (const candidate of [item, other, updated]) {
+      const result = deliver(candidate);
+      if (result.kind !== 'delta') throw new Error('Expected a candidate-specific delta');
+      expect(applyEvidenceDelta(candidate === other ? other.text : item.text, result.delta))
+        .toBe(candidate.text);
+    }
+  } finally {
+    engine.resetSession('author');
+  }
+});
+
 test('live MCP searches reuse exact receipts across restarts only for the same session', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'live-'));
   const remember = vi.spyOn(ReceiptStore.prototype, 'remember');
