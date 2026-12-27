@@ -25,7 +25,16 @@ export function canonicalize({ source, revision, startLine, endLine }: Evidence)
   return { source: normalizeRelPath(source), revision, startLine, endLine };
 }
 
-export function recordEvidence(sessionId: string, evidence: Evidence): EvidenceReceipt {
+// Keep persisted range IDs stable while giving each candidate its own live receipt.
+function receiptKey(id: string, candidateId?: string): string {
+  return JSON.stringify([id, candidateId]);
+}
+
+export function getSessionReceipt(sessionId: string, id: string, candidateId?: string) {
+  return sessions.get(sessionId)?.get(receiptKey(id, candidateId));
+}
+
+export function recordEvidence(sessionId: string, evidence: Evidence, candidateId?: string): EvidenceReceipt {
   const range = canonicalize(evidence);
   const id = createHash('sha256').update(JSON.stringify(range)).digest('hex');
   let manifest = sessions.get(sessionId);
@@ -33,10 +42,11 @@ export function recordEvidence(sessionId: string, evidence: Evidence): EvidenceR
     manifest = new Map();
     sessions.set(sessionId, manifest);
   }
-  const existing = manifest.get(id);
+  const key = receiptKey(id, candidateId);
+  const existing = manifest.get(key);
   if (existing) return existing;
   const receipt = Object.freeze({ ...range, id });
-  manifest.set(id, receipt);
+  manifest.set(key, receipt);
   return receipt;
 }
 

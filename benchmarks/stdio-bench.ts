@@ -25,10 +25,10 @@ export async function runStdioBenchmark(): Promise<void> {
     env: process.env as Record<string, string>,
   });
 
-  async function measureTool(name: string, args: Record<string, unknown>) {
+  async function measureTool(name: string, args: Record<string, unknown>, expectError = false) {
     const request = { name, arguments: args };
     const result = await client.callTool(request);
-    assert.ok(!result.isError, `${name}: ${JSON.stringify(result.content)}`);
+    assert.equal(result.isError ?? false, expectError, `${name}: ${JSON.stringify(result.content)}`);
     const content = result.content as Array<{ type: string; text?: string }>;
     const text = content[0]?.text;
     assert.ok(content[0]?.type === 'text' && text, `${name} must return text`);
@@ -60,7 +60,7 @@ process.exitCode = 1;
     assert.ok(raw.stdout.includes(diagnostic) && raw.stdout.includes(recoveryLine), 'raw fixture evidence is missing');
     const rawTokens = encode(command).length + encode(raw.stdout.replace(/\r\n/g, '\n')).length;
 
-    const summary = await measureTool('run_compact', { command });
+    const summary = await measureTool('run_compact', { command }, true);
     const artifact = summary.text.match(/^artifact_id=(art_[0-9a-f]{8}) exit=1\b/);
     assert.ok(artifact, summary.text);
     assert.ok(summary.text.includes(diagnostic), `compact summary lost the failure diagnostic:\n${summary.text}`);
@@ -71,7 +71,7 @@ process.exitCode = 1;
     });
     assert.ok(recovered.text.includes(`*L85: ${recoveryLine}`), 'fetch_chunk lost the original line');
 
-    const queried = await measureTool('run_compact', { command, query: 'recoverBuildMarker' });
+    const queried = await measureTool('run_compact', { command, query: 'recoverBuildMarker' }, true);
     assert.match(queried.text, /^artifact_id=art_[0-9a-f]{8} exit=1\b/);
     assert.ok(queried.text.includes(recoveryLine), 'run_compact query lost the original evidence');
 

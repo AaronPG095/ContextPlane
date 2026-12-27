@@ -25,6 +25,7 @@ const patterns = {
   reopened: ['full', 'delta', 'delta'],
   edit: ['full', 'delta', 'delta'],
   'multi-agent': ['full', 'full', 'delta'],
+  'same-range': ['full', 'full', 'delta'],
 };
 const cost = value => countExactTokens(JSON.stringify(value));
 
@@ -61,19 +62,23 @@ function replay(mode, candidate, edited, dbPath) {
         db.open();
         engine = create();
       }
-      const item = mode === 'edit' && i ? { ...candidate, revision: 2, text: edited } : candidate;
+      let item = mode === 'edit' && i ? { ...candidate, revision: 2, text: edited } : candidate;
+      if (mode === 'same-range' && i === 1) {
+        item = { ...candidate, id: candidate.id + '-other', text: edited };
+      }
       const packet = engine.assemble(agent, task, [item], 4096);
       const selected = packet.selected[0];
       if (!selected) throw new Error('Missing evidence for ' + mode + '/' + item.id);
       const { delivery } = selected;
       const { kind, receipt } = delivery;
-      const previous = snapshots.get(agent);
+      const key = JSON.stringify([agent, item.id]);
+      const previous = snapshots.get(key);
       const text = kind === 'full' ? delivery.text
         : previous && previous.id === delivery.baseId && applyEvidenceDelta(previous.text, delivery.delta);
       const success = selected.id === item.id && receipt.source === item.source
         && receipt.revision === item.revision && receipt.startLine === item.startLine
         && receipt.endLine === item.endLine && text === item.text;
-      snapshots.set(agent, { id: receipt.id, text });
+      snapshots.set(key, { id: receipt.id, text });
       turns.push({ agent, task, kind, success, tokens: cost(delivery),
         baselineTokens: cost({ kind: 'full', receipt, text: item.text }) });
     }
