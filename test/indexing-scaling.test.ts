@@ -56,7 +56,7 @@ it('keeps warm symbol queries within 2x p95 at 10x corpus size', async () => {
     }
 
     for (const [name, query] of Object.entries(queries)) {
-      const results = stores.map(query);
+      const results = stores.map(store => query(store));
       // Database-generated identities are irrelevant to declaration equality.
       if (name === 'lookup') {
         const { id, file_id, ...declaration } = queries.lookup(stores[0])!;

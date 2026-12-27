@@ -3,7 +3,8 @@
 // Zero external dependencies; Node.js 22+ only.
 // Exits 0 to allow, 2 to block with concise stderr feedback.
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { sync as spawnSync } from 'cross-spawn';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 
@@ -223,7 +224,7 @@ function handlePreTool(root, cfg, payload) {
       touchesPlanCheckboxes(root, filePath, { edits, oldStr, newStr, fullContent })
     ) {
       console.error(
-        `[adw-hook] BLOCKED: Direct edits to plan checkboxes in ${rel} are disallowed. Use \`node scripts/ticket.mjs tick|defer|split\` instead.`,
+        `[adw-hook] BLOCKED: Direct edits to plan checkboxes in ${rel} are disallowed. Use \`adw tick|defer|split\` instead.`,
       );
       return 2;
     }
@@ -301,10 +302,10 @@ function handleStop(root, cfg) {
   const matching =
     active.find((p) => !p.branch || p.branch === curBranch) || active[0];
 
-  // Check if ticket.mjs check passes
+  // Use the installed universal CLI.
   const checkRes = spawnSync(
-    process.execPath,
-    [join(root, 'scripts', 'ticket.mjs'), 'check', matching.rel],
+    'adw',
+    ['check', matching.rel],
     { cwd: root, encoding: 'utf8' },
   );
   if (checkRes.status === 0) return 0;
@@ -326,13 +327,13 @@ function handleStop(root, cfg) {
 
   if (dirtyNonPlan.length && !hasHandoff) {
     console.error(
-      `[adw-hook] BLOCKED: Active plan ${matching.rel} has ${dirtyNonPlan.length} unlogged dirty file(s) and failing \`check\`. Run \`node scripts/ticket.mjs handoff ...\` or close out the plan before stopping.`,
+      `[adw-hook] BLOCKED: Active plan ${matching.rel} has ${dirtyNonPlan.length} unlogged dirty file(s) and failing \`check\`. Run \`adw handoff ...\` or close out the plan before stopping.`,
     );
     return 2;
   }
   if (!hasHandoff) {
     console.error(
-      `[adw-hook] BLOCKED: Active plan ${matching.rel} is not closed out and has no latest handoff entry. Run \`node scripts/ticket.mjs handoff ...\` or finish closing out.`,
+      `[adw-hook] BLOCKED: Active plan ${matching.rel} is not closed out and has no latest handoff entry. Run \`adw handoff ...\` or finish closing out.`,
     );
     return 2;
   }

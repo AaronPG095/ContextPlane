@@ -35,6 +35,12 @@ async function smoke(outputDir) {
       '--cache', join(temp, 'pack-cache'),
     ], repo).stdout);
     const packedPaths = files.map(({ path }) => path);
+    const sources = new Set(run('git', ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'src'], repo).stdout.split(/\r?\n/));
+    for (const path of packedPaths) {
+      if (!path.startsWith('dist/src/') || !/\.(?:js(?:\.map)?|d\.ts)$/.test(path)) continue;
+      const source = path.slice('dist/'.length).replace(/\.(?:js(?:\.map)?|d\.ts)$/, '.ts');
+      assert.ok(sources.has(source), `Unexpected tarball file ${path} (missing ${source} in HEAD)`);
+    }
     assert.ok(packedPaths.includes(pkg.bin[pkg.name].replace(/^\.\//, '')), 'tarball must include the CLI');
     assert.ok(packedPaths.includes(pkg.main.replace(/^\.\//, '')), 'tarball must include the library');
     assert.ok(!packedPaths.some((path) => /(^|\/)benchmarks\//.test(path)), 'tarball contains benchmarks');

@@ -168,7 +168,8 @@ describe('batch_query read-only navigation pipeline', () => {
           calls++;
           const res = await client.callTool({ name, arguments: args });
           expect(res.isError).toBeFalsy();
-          return (res.content[0] as { text: string }).text;
+          if (!Array.isArray(res.content) || typeof res.content[0]?.text !== 'string') throw new Error('Expected text result');
+          return res.content[0].text;
         };
         const steps = [
           { id: 'map', tool: 'repo_map', args: { limit: 5 } },

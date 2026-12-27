@@ -31,7 +31,7 @@ function snapshot(db: ReturnType<typeof openDatabase>, store: SymbolStore) {
     paths.get(symbol.file_id), symbol.qualified_name, symbol.kind,
     symbol.start_line, symbol.end_line, symbol.ts_name_offset, symbol.signature,
   ]]));
-  const identity = (id: number | bigint | string | Uint8Array | null) => id === null ? null : identities.get(id);
+  const identity = (id: import('node:sqlite').SQLOutputValue) => id === null ? null : identities.get(id);
   const refs = db.prepare('SELECT * FROM effective_symbol_refs').all();
   const normalizedRefs = new Map(refs.map(({ id, file_id, target_symbol_id, ...ref }) => [id, {
     path: paths.get(file_id), ...ref, target: identity(target_symbol_id),
