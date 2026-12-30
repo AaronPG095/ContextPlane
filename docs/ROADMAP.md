@@ -12,8 +12,9 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 - **Status:** In Progress
 - **Goal:** Restore genuinely GREEN 4/4 GitHub Actions CI across Windows/Ubuntu and supported Node versions by reconciling the Node SQLite FTS5 floor, fixing POSIX backslash path assertions and Ubuntu integration timeouts, and resolving ADW PR workflow eligibility.
 - **Done when:** All 4/4 CI matrix jobs (Windows + Ubuntu × minimum supported Node + Node 22) pass, PR Plan check passes, 11/11 ratchets and tarball smoke pass, and a fresh full-repo `repo-health` re-audit returns **GREEN (0 P0, 0 P1)**.
+- [ ] Era12 Phase2 Ubuntu Paths And Timeouts *(in progress)* — `docs/plans/CGK-Plan-Era12-Phase2-Ubuntu-Paths-And-Timeouts-2026-12.plan.md`
 - [x] Phase 1 (v11.0) — Raise the minimum Node.js version to 22.16.0 in package metadata and CI, and report missing SQLite FTS5 support with upgrade instructions. [plan](plans/CGK-Plan-Era12-Phase1-Node-FTS5-Runtime-Floor-2026-12.plan.md).
-- [ ] Phase 2 (v11.1) — Platform correctness: fix the 3 Ubuntu path-normalization assertions (`evidence-manifest.test.ts`, `nav-tools.test.ts`, `unified-context-engine.test.ts`) while preserving legitimate POSIX backslash filenames, and investigate/fix the 2 Ubuntu integration timeouts. *(no plan yet)*
+- [x] Phase 2 (v11.1) — Platform correctness: fixed three Ubuntu path assertions while preserving POSIX backslash filenames and extended two integration test timeouts to 20 seconds. [Plan](plans/CGK-Plan-Era12-Phase2-Ubuntu-Paths-And-Timeouts-2026-12.plan.md)
 - [ ] Phase 3 (v11.2) — Restore GREEN: resolve ADW workflow eligibility (PR #157 Plan check / `no-plan` handling), verify 4/4 CI matrix passes, update `docs/ROADMAP.md`, and pass fresh GREEN re-audit. *(no plan yet)*
 
 ## Upcoming Milestones

@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { onTestFinished } from 'vitest';
 import { UnifiedContextEngine, applyEvidenceDelta } from '../src/engine/context-engine.js';
@@ -15,11 +15,16 @@ const range = { source: 'src/a.ts', revision: 'r1', startLine: 3, endLine: 7 };
 describe('evidence manifests', () => {
   it('assigns stable IDs across path spellings, field order and sessions', () => {
     const first = recordEvidence('a', range);
-    const equivalent = { endLine: 7, startLine: 3, revision: 'r1', source: './src\\a.ts' };
+    const equivalent = { endLine: 7, startLine: 3, revision: 'r1', source: `./src${sep}a.ts` };
     expect(recordEvidence('a', equivalent)).toEqual(first);
     expect(getSessionManifest('a')).toEqual([first]);
     expect(getSessionManifest('b')).toEqual([]);
     expect(recordEvidence('b', equivalent).id).toBe(first.id);
+    if (sep === '/') {
+      const literal = recordEvidence('a', { ...range, source: './src\\a.ts' });
+      expect(literal.source).toBe('src\\a.ts');
+      expect(literal.id).not.toBe(first.id);
+    }
     clearSessionManifest('a');
     expect(getSessionManifest('a')).toEqual([]);
     expect(getSessionManifest('b')).toEqual([first]);

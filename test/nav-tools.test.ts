@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -68,7 +68,7 @@ describe('Navigation tools (repoMap, symbolOutline, readSymbol, findReferences)'
     // Both FTS terms occur, but the contiguous LIKE phrase does not.
     expect(store.searchSymbols('scope needle', 2).map((hit) => hit.rel_path))
       .toEqual(['a/outside.ts', 'b/outside.ts']);
-    expect(repoMap(store, { query: 'scope needle', limit: 1, path: './z_%\\' }).content)
+    expect(repoMap(store, { query: 'scope needle', limit: 1, path: `./z_%${sep}` }).content)
       .toMatch(/^z_%\/sub\.ts:L1/);
 
     db.exec('DROP TABLE symbols_fts');

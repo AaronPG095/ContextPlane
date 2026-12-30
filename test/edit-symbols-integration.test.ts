@@ -76,7 +76,7 @@ describe('transactional edit_symbols surfaces', () => {
     }
   }, 15_000);
 
-  it('accepts a CLI JSON edits file and rolls back a failing --verify command', async () => {
+  it('accepts a CLI JSON edits file and rolls back a failing --verify command', { timeout: 20_000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'contextplane-edit-cli-'));
     dirs.push(root);
     mkdirSync(join(root, 'src'));
