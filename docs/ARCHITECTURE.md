@@ -30,4 +30,4 @@
 
 ## Qualification
 
-Node.js 22.13.0 or later is required. `npm run qualify` cleans and rebuilds `dist/`, strictly typechecks source and tests, runs tests, benchmarks and the ratchet gate, then smoke-tests the npm tarball. The smoke check rejects packaged JavaScript, source maps and declarations without corresponding TypeScript sources in Git HEAD.
+Node.js 22.16.0 or later is required. `npm run qualify` cleans and rebuilds `dist/`, strictly typechecks source and tests, runs tests, benchmarks and the ratchet gate, then smoke-tests the npm tarball. The smoke check rejects packaged JavaScript, source maps and declarations without corresponding TypeScript sources in Git HEAD.

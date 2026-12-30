@@ -416,6 +416,12 @@ export function openDatabase(dbPath: string = getDefaultDbPath(), rootDir?: stri
     db.exec('COMMIT');
   } catch (error) {
     db.close();
+    if (error instanceof Error && /no such module:\s*fts5\b/i.test(error.message)) {
+      throw new Error(
+        'ContextPlane requires SQLite FTS5 (Node.js >=22.16.0). Install a Node.js build with FTS5 enabled and retry.',
+        { cause: error },
+      );
+    }
     throw error;
   }
   return db;
