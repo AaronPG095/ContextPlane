@@ -6,7 +6,7 @@ import * as runner from '../src/compress/runner.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { SESSION_HISTORY_LIMIT } from '../src/evidence/manifest.js';
 import { ReceiptStore } from '../src/store/receipt-store.js';
 import { countExactTokens } from '../src/budget/token-counter.js';
@@ -200,7 +200,7 @@ test('invalidates transitive dependents across agents and restores delta deliver
   const read = (agent: string) => engine.assemble(agent, 'edit', [item, other], 100).selected.map(s => s.delivery.kind);
   read('a');
   read('b');
-  expect(engine.invalidate('./src\\base.ts')).toEqual(['src/base.ts', 'lib.ts', item.source]);
+  expect(engine.invalidate(`./src${sep}base.ts`)).toEqual(['src/base.ts', 'lib.ts', item.source]);
   expect(read('a')).toEqual(['full', 'delta']);
   expect(read('b')).toEqual(['full', 'delta']);
   expect(read('a')).toEqual(['delta', 'delta']);

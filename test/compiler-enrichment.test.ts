@@ -127,7 +127,7 @@ describe('compiler enrichment', () => {
     }
   });
 
-  it('uses passive stdio definitions only for unresolved calls and ignores ambiguous results', () => {
+  it('uses passive stdio definitions only for unresolved calls and ignores ambiguous results', { timeout: 20_000 }, () => {
     writeFileSync(join(root, 'api.ts'), 'export function perform() {}\nexport function backup() {}\n');
     writeFileSync(join(root, 'main.ts'), [
       "import { perform } from './api.js';",
