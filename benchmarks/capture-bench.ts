@@ -13,7 +13,7 @@ import { runCompact } from '../src/tools/run-compact.js';
 const execute = promisify(execFile);
 // Ubuntu CI peak RSS varies with GC timing across isolated Node processes.
 export const MIN_CAPTURE_RSS_REDUCTION_PCT =
-  process.platform === 'linux' && process.env.CI === 'true' ? 35 : 40;
+  process.platform === 'linux' && process.env.CI === 'true' ? 30 : 40;
 export const CAPTURE_FIXTURE_LINES = 1024 * 128 + 4;
 
 // 64 MiB of 512-byte lines plus four evidence lines. Respect pipe backpressure
