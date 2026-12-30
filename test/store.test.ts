@@ -24,6 +24,23 @@ describe('ArtifactStore (node:sqlite FTS5)', () => {
     return new ArtifactStore(db);
   }
 
+  it('closes the database and explains how to fix missing SQLite FTS5', () => {
+    const originalExec = DatabaseSync.prototype.exec;
+    const exec = vi.spyOn(DatabaseSync.prototype, 'exec');
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    try {
+      exec.mockImplementation(function (this: DatabaseSync, sql: string) {
+        if (sql.includes('USING fts5(')) throw new Error('no such module: fts5');
+        originalExec.call(this, sql);
+      });
+      expect(() => openDatabase(':memory:')).toThrow('ContextPlane requires SQLite FTS5 (Node.js >=22.16.0)');
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      exec.mockRestore();
+      close.mockRestore();
+    }
+  });
+
   it('saves raw lines and retrieves exact line ranges', () => {
     const store = createStore();
     const record = store.saveArtifact({

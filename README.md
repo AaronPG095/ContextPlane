@@ -2,7 +2,7 @@
 
 A local-first **MCP server + CLI proxy** for coding agents (**Claude Code**, **OpenAI Codex**, **Google Antigravity / Gemini**, and **Cursor**) that cuts token burn by **89–97%** on verbose tool outputs and multi-file code exploration—without sacrificing accuracy.
 
-- **Zero native build dependencies on Windows:** Use the latest Node.js 22 release with built-in SQLite FTS5 support. Source indexing uses `web-tree-sitter` (WASM).
+- **Zero native build dependencies on Windows:** Use Node.js 22.16.0 or later with built-in SQLite FTS5 support. Source indexing uses `web-tree-sitter` (WASM).
 - **v9.0.0:** Benchmark-gated adaptive workspace engine defaults through `resolveAdaptiveWorkspaceEngineDefaults`, with a conservative fallback when thresholds fail or the caller opts out.
 - **v3.1.0:** Repeatable navigation profiling with correctness checks and per-stage timing summaries.
 - The eight-tool `tools/list` payload stays under **900 `o200k_base` tokens**.
@@ -118,7 +118,7 @@ Run `npm run bench:nav` to build and run the navigation benchmark's correctness 
 
 Run `node scripts/smoke-tarball.mjs` after building to pack and install the npm package in a temporary directory. It checks CLI exit codes, the MCP handshake and package version, WASM symbol indexing, and exact output recovery with `fetch_chunk`. Pass an output directory to retain `verified.tgz` and its SHA-256 checksum. The publish workflow checks that checksum and publishes the smoke-tested tarball.
 
-CI runs the build, tests, and benchmarks on Linux and Windows with Node 22.13.0 and current Node 22. The tarball smoke test uses current Node 22.
+CI runs the build, tests, and benchmarks on Linux and Windows with Node 22.16.0 and current Node 22. The tarball smoke test uses current Node 22.
 
 ### Streamable HTTP
 
