@@ -183,7 +183,7 @@ describe('bounded command capture', () => {
     expectCleanStaging();
   }, 25_000);
 
-  it('reduces isolated peak Node RSS by at least 40% against buffering', async () => {
+  it(`reduces isolated peak Node RSS by at least ${MIN_CAPTURE_RSS_REDUCTION_PCT}% against buffering`, async () => {
     const result = await runCaptureBenchmark();
     expect(result.reductionPct, JSON.stringify(result)).toBeGreaterThanOrEqual(MIN_CAPTURE_RSS_REDUCTION_PCT);
   }, 120_000);

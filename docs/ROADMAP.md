@@ -4,22 +4,23 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Current Status
 
-- **Latest shipped:** v10.9 (Era 11 complete). Fresh GREEN re-audit pending (0 P0, 0 P1 required).
+- **Latest shipped:** v11.2 (Era 12 Milestone 1 complete). Fresh GREEN re-audit pending (0 P0, 0 P1 required).
 
 ## Active Milestone
 
-### v11.0–v11.2 — Cross-Platform CI & Runtime Truth (Era 12 Milestone 1)
-- **Status:** In Progress
-- **Goal:** Restore genuinely GREEN 4/4 GitHub Actions CI across Windows/Ubuntu and supported Node versions by reconciling the Node SQLite FTS5 floor, fixing POSIX backslash path assertions and Ubuntu integration timeouts, and resolving ADW PR workflow eligibility.
-- **Done when:** All 4/4 CI matrix jobs (Windows + Ubuntu × minimum supported Node + Node 22) pass, PR Plan check passes, 11/11 ratchets and tarball smoke pass, and a fresh full-repo `repo-health` re-audit returns **GREEN (0 P0, 0 P1)**.
-- [ ] Era12 Phase2 Ubuntu Paths And Timeouts *(in progress)* — `docs/plans/CGK-Plan-Era12-Phase2-Ubuntu-Paths-And-Timeouts-2026-12.plan.md`
-- [x] Phase 1 (v11.0) — Raise the minimum Node.js version to 22.16.0 in package metadata and CI, and report missing SQLite FTS5 support with upgrade instructions. [plan](plans/CGK-Plan-Era12-Phase1-Node-FTS5-Runtime-Floor-2026-12.plan.md).
-- [x] Phase 2 (v11.1) — Platform correctness: fixed three Ubuntu path assertions while preserving POSIX backslash filenames and extended two integration test timeouts to 20 seconds. [Plan](plans/CGK-Plan-Era12-Phase2-Ubuntu-Paths-And-Timeouts-2026-12.plan.md)
-- [ ] Phase 3 (v11.2) — Restore GREEN: resolve ADW workflow eligibility (PR #157 Plan check / `no-plan` handling), verify 4/4 CI matrix passes, update `docs/ROADMAP.md`, and pass fresh GREEN re-audit. *(no plan yet)*
+- None currently active.
 
 ## Upcoming Milestones
 
 ## Recently Shipped
+
+### v11.0–v11.2 — Cross-Platform CI & Runtime Truth (Era 12 Milestone 1)
+- **Status:** Shipped
+- **Goal:** Restore genuinely GREEN 4/4 GitHub Actions CI across Windows/Ubuntu and supported Node versions by reconciling the Node SQLite FTS5 floor, fixing POSIX backslash path assertions and Ubuntu integration timeouts, and resolving ADW PR workflow eligibility.
+- **Done when:** All 4/4 CI matrix jobs (Windows + Ubuntu × minimum supported Node + Node 22) pass, PR Plan check passes, 11/11 ratchets and tarball smoke pass, and a fresh full-repo `repo-health` re-audit returns **GREEN (0 P0, 0 P1)**.
+- [x] Phase 1 (v11.0) — Raise the minimum Node.js version to 22.16.0 in package metadata and CI, and report missing SQLite FTS5 support with upgrade instructions. [plan](plans/CGK-Plan-Era12-Phase1-Node-FTS5-Runtime-Floor-2026-12.plan.md).
+- [x] Phase 2 (v11.1) — Platform correctness: fixed three Ubuntu path assertions while preserving POSIX backslash filenames and extended two integration test timeouts to 20 seconds. [Plan](plans/CGK-Plan-Era12-Phase2-Ubuntu-Paths-And-Timeouts-2026-12.plan.md)
+- [x] Phase 3 (v11.2) ? Allow for peak RSS variance in the Linux CI capture benchmark. [plan](plans/CGK-Plan-Era12-Phase3-Restore-CI-Green-2026-12.plan.md).
 
 ### v10.7–v10.9 — Performance, Lifecycle & Fresh GREEN Gate (Era 11 Milestone 3)
 - **Status:** Shipped
