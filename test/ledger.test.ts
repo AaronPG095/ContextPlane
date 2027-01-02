@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -110,8 +110,9 @@ it('exports real stdio MCP and CLI tool activity as a shared session in JSON and
   const transport = new StdioClientTransport({ command: process.execPath, args, env });
   const client = new Client({ name: 'ledger-test', version: '1' });
   try {
+    mkdirSync(join(dir, '.adw'));
     writeFileSync(join(dir, 'account.ts'), 'export function removeCredentials() {}\n');
-    writeFileSync(join(dir, 'sample.cjs'), 'console.log("diagnostic".repeat(100));\n');
+    writeFileSync(join(dir, 'sample.cjs'), 'console.log("secret-value".repeat(100));\n');
     await client.connect(transport);
     const map = await client.callTool({ name: 'repo_map', arguments: { query: 'delete credentials' } });
     expect(map.content).toMatchObject([{ text: expect.stringContaining('removeCredentials') }]);
@@ -122,6 +123,30 @@ it('exports real stdio MCP and CLI tool activity as a shared session in JSON and
     expect(artifactId).toBeTruthy();
     const exec = (...command: string[]) => execFileSync(process.execPath, [...args, ...command], { env, encoding: 'utf8' });
     exec('fetch', artifactId!, '--range', '1..1');
+    const ledger = readFileSync(join(dir, '.adw', 'events.jsonl'), 'utf8');
+    const events = ledger.trim().split('\n').map(line => JSON.parse(line));
+    expect(events.map(event => event.type)).toEqual(['repo_map', 'run_compact', 'fetch_chunk']);
+    const sessionId = events[0].session_id;
+    expect(sessionId).toMatch(/^[a-f0-9]{64}$/);
+    for (const event of events) {
+      expect(new Date(event.timestamp).toISOString()).toBe(event.timestamp);
+      expect(event).toEqual({
+        timestamp: event.timestamp,
+        source: 'context-plane',
+        type: event.type,
+        session_id: sessionId,
+        plan_id: null,
+        phase: 'idle',
+        metadata: { baselineTokens: event.metadata.baselineTokens, returnedTokens: expect.any(Number) },
+      });
+      if (event.metadata.baselineTokens !== null) {
+        expect(event.metadata.baselineTokens).toBeGreaterThanOrEqual(0);
+      }
+    }
+    for (const sensitive of [dir, process.execPath, 'sample.cjs', 'secret-value', 'delete credentials',
+      'removeCredentials', 'test-session', artifactId!]) {
+      expect(ledger).not.toContain(JSON.stringify(sensitive).slice(1, -1));
+    }
     const json = JSON.parse(exec('ledger', '--json'));
     expect(json).toMatchObject({
       schemaVersion: 1,
