@@ -12,6 +12,14 @@ Canonical milestone roadmap for ContextPlane. Shipped eras prior to Era 9 Milest
 
 ## Upcoming Milestones
 
+### v11.3 — Unified Ledger Emission & Escaped-Defect Post-Mortem *(System Radar, `2027-01-02`)*
+- **Status:** Planned
+- **Goal:** Verify/emit redacted `context-plane` events into `.adw/events.jsonl` so ADW's unified ledger records real cross-tool provenance, and complete the post-mortem for the recent escaped defect (`CGK-Plan-Fix-V1-1-To-V1-5-Review-Findings-2026-12` → `typescript-bindings.ts`, `symbols.ts`, `+0.2d`).
+- **Depends on:** v11.2
+- **Done when:** At least one verified session emits redacted `context-plane` ledger events consumable by `adw stats --ledger`, and the escaped-defect post-mortem records either a regression test or documented non-defect classification.
+- [ ] Verify and wire redacted `context-plane` event emission to `.adw/events.jsonl` (coordinate contract with `AI-Dev-Workflow` `13.3.0`).
+- [ ] Post-mortem recent `typescript-bindings.ts` / `symbols.ts` escaped defect (`CGK-Plan-Fix-V1-1-To-V1-5-Review-Findings-2026-12`).
+
 ## Recently Shipped
 
 ### v11.0–v11.2 — Cross-Platform CI & Runtime Truth (Era 12 Milestone 1)
