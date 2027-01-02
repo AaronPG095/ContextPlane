@@ -1,5 +1,6 @@
 import { countExactTokens, countTelemetryTokens } from '../budget/token-counter.js';
-import { existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, rmSync } from 'node:fs';
 import path, { basename, win32 } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { estimateTokens } from '../budget/estimator.js';
@@ -9,17 +10,20 @@ import { hasSidecars, listCacheDbPaths, openTelemetryCandidate, TelemetryQuery }
 
 export { listCacheDbPaths } from './telemetry-query.js';
 
-export type ToolName =
-  | 'run_compact'
-  | 'fetch_chunk'
-  | 'repo_map'
-  | 'symbol_outline'
-  | 'read_symbol'
-  | 'edit_symbol'
-  | 'edit_symbols'
-  | 'find_references'
-  | 'batch_query'
-  | 'adaptive_navigation';
+const toolNames = [
+  'run_compact',
+  'fetch_chunk',
+  'repo_map',
+  'symbol_outline',
+  'read_symbol',
+  'edit_symbol',
+  'edit_symbols',
+  'find_references',
+  'batch_query',
+  'adaptive_navigation',
+] as const;
+
+export type ToolName = typeof toolNames[number];
 
 export interface RecordToolEventInput {
   tool: ToolName;
@@ -219,6 +223,25 @@ export class TelemetryStore {
       )
       .run(input.tool, input.target, baselineChars, returnedChars, durationMs, createdAt,
         input.artifactId ?? null, input.artifactId ?? null, input.sessionId ?? null, baselineTokens, returnedTokens);
+    // Only export allowlisted metadata to workspaces that use ADW.
+    try {
+      const root = this.getMeta('root_dir');
+      if (!root || !input.sessionId || !toolNames.includes(input.tool)) return;
+      const directory = path.join(root, '.adw');
+      if (!existsSync(directory)) return;
+      const event = {
+        timestamp: new Date(createdAt).toISOString(),
+        source: 'context-plane',
+        type: input.tool,
+        session_id: createHash('sha256').update(input.sessionId).digest('hex'),
+        plan_id: null,
+        phase: 'idle',
+        metadata: { baselineTokens, returnedTokens },
+      };
+      appendFileSync(path.join(directory, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
+    } catch {
+      // An unavailable ledger must not interrupt tools or local telemetry.
+    }
   }
 
   getSummary(dbPath: string, options: StatsOptions = {}): RepoStatsSummary {
